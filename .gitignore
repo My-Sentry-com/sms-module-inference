@@ -1,0 +1,43 @@
+# --- macOS system files ---
+.DS_Store
+
+# --- Secrets ---
+.env
+#.env.*
+.env.txt
+*.pem
+*.key
+
+# --- Dependencies ---
+venv/
+.venv/
+
+# --- Build output and caches ---
+dist/
+build/
+__pycache__/
+.pytest_cache/
+*.pyc
+
+# --- Logs and temp files ---
+*.Log
+*.log
+*.tmp
+
+# --- Editor / IDE folders ---
+.idea/
+.vscode/
+
+# --- Pattern Examples ---
+# /todo.txt     only todo.txt at the repo root
+# docs/*.pdf    PDFs directly inside docs/
+# **/temp       a temp folder at any depth
+
+# Negation: ignore all logs EXCEPT this one
+# !keep.log
+
+#RepoSpecific
+# Blacklist r0: local fallback only (the runtime uses r1 when present); not pushed
+blacklist_v1.1_r0.json
+# Run folders: message-derived content (README, D2_1i-16)
+outputs/
