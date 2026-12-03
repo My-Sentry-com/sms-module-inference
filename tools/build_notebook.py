@@ -308,6 +308,10 @@ TXT_COUNTRY    = None                       # .txt only: receiver ISO country fo
 # CONFIRM_SPEND  False -> Section 8 (and Section 15) print the worst-case Claude calls and STOP.
 #                True  -> the messages are sent and Claude is paid for.
 # MAX_MESSAGES   None, or the first N messages only (a trial run). Not used by Section 15.
+#                Pre-flight for a NEW dataset: run once with MAX_MESSAGES = 5 (at most 15 Claude calls). That
+#                checks the file's columns and labels with live extraction; then set None for the full run.
+#                (The live smoke test, tests/test_live_smoke.py, checks the extraction path on built-in
+#                messages after code, model or bundle changes; it does not check your dataset.)
 CONCURRENCY       = 4
 CONFIRM_SPEND     = False
 MAX_MESSAGES      = None

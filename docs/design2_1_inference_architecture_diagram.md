@@ -6,7 +6,7 @@ All diagrams are plain ASCII in fenced blocks, so they render unchanged in any M
 
 ## 1. The code, folder by folder
 
-> **Relocated 2026-12-03.** The folder now stands alone as the repository `BR_SMS_Design2_Inference/`: the contents of `design2_1_inference/` below sit in its root, alongside the shared read-only files, and the calibrated bundle `output_5_direct_inference_bundle_hybrid_claude-opus-4-6_02DEC2026.pkl` (plus its manifest) sits in the root too, where the default search (`BUNDLE_SEARCH_ROOT = DATA_DIR`) finds it. The default blacklist is now r1 (r0 only if r1 is absent). The diagram below shows the original layout, which still works by setting `DATA_DIR` (D2_1i-01).
+> **Relocated 2026-12-03.** The folder now stands alone as the repository `BR_SMS_Design2_Inference/`: the contents of `design2_1_inference/` below sit in its root, alongside the shared read-only files, and the calibrated bundle `output_5_direct_inference_bundle_hybrid_claude-opus-4-6_02DEC2026.pkl` (plus its manifest) sits in the root too, where the default search (`BUNDLE_SEARCH_ROOT = DATA_DIR`) finds it. The default blacklist is now r1 (r0 only if r1 is absent). The live smoke test uses 5 built-in made-up messages (`tests/helpers.py` `LIVE_MESSAGES`), not corpus rows. The diagram below shows the original layout, which still works by setting `DATA_DIR` (D2_1i-01).
 
 ```
 Deployment_Architecture/

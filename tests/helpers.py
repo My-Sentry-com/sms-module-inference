@@ -74,3 +74,44 @@ def write_bundle(root: Path, stamp: Optional[str], source_bundle: Path, *, calib
     manifest.write_text(json.dumps({"description": "synthetic test manifest", "calibration_artefacts": art}),
                         encoding="utf-8")
     return pkl
+
+
+# ── Built-in messages for the live smoke test (D2_1i-18, amended 2026-12-03) ──────────────────────
+#
+# Five made-up messages, so the live test needs no corpus file and sends no training data
+# (D2_1i-14). They exercise both decision paths with live extraction:
+#   * live-5 links to example.net: reserved for documentation (RFC 2606) and not on the whitelist,
+#     so the URL gate alone (OVR1) forces the override under gate_scope "non_whitelisted".
+#   * live-4 links to example.com, which IS on the whitelist, so it reaches the vote with a URL.
+#   * live-1..3 carry no URL; they normally reach the vote (an override from the SenderID check
+#     depends on the live extraction, so the test does not assert their path).
+# Phone numbers use the 555-01xx range reserved for fiction. Labels are what a person would say;
+# the test checks the plumbing, not accuracy, so it never asserts a verdict.
+LIVE_MESSAGES = (
+    {"dataset_row_id": "live-1", "sender": "+15555550123", "receiverISOCountryCode": "US", "label": "SPAM",
+     "message": "URGENT: Your bank account has been suspended. Verify your identity now to avoid permanent "
+                "closure. Reply with your card number and PIN."},
+    {"dataset_row_id": "live-2", "sender": "55501", "receiverISOCountryCode": "US", "label": "SPAM",
+     "message": "Congratulations! You have won a $1,000 gift card. Call 1-555-0199 today to claim it before "
+                "it expires!"},
+    {"dataset_row_id": "live-3", "sender": "+15555550142", "receiverISOCountryCode": "US", "label": "HAM",
+     "message": "Hi Sam, running 10 minutes late. See you at the cafe."},
+    {"dataset_row_id": "live-4", "sender": "+15555550177", "receiverISOCountryCode": "US", "label": "HAM",
+     "message": "Thanks for your order. Your receipt is at https://example.com/orders/1234"},
+    {"dataset_row_id": "live-5", "sender": "+15555550188", "receiverISOCountryCode": "US", "label": "SPAM",
+     "message": "Your parcel is held at the depot. Pay the redelivery fee at "
+                "http://parcel-redelivery.example.net/track to release it."},
+)
+LIVE_OVERRIDE_ID = "live-5"           # the URL gate decides it, whatever the extraction says
+LIVE_WHITELISTED_URL_ID = "live-4"    # a whitelisted URL: no URL override
+
+
+def write_live_dataset(path: Path) -> Path:
+    """Write LIVE_MESSAGES as a labelled CSV in the pipeline's default columns."""
+    import csv
+    path = Path(path)
+    with open(path, "w", encoding="utf-8", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=["dataset_row_id", "sender", "message", "receiverISOCountryCode", "label"])
+        w.writeheader()
+        w.writerows(LIVE_MESSAGES)
+    return path

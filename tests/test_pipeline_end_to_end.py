@@ -9,7 +9,7 @@ the report all run for real. Verdicts are not meaningful in null mode; the plumb
            resumed once -> a second service start, only the 503 rows re-sent.
     run B  policy design1_parity: every row gets a vote -> classification and calibration metrics exist.
 
-The live test (5 real messages, real Claude extraction) is in test_live_smoke.py.
+The live test (5 built-in messages, real Claude extraction) is in test_live_smoke.py.
 """
 
 from __future__ import annotations

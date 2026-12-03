@@ -1,6 +1,6 @@
 # design2_1_inference — Design 2_1: Inference Pipeline
 
-Design 2_1 serves a **calibrated** model bundle, trained by `../mode1_2_production_notebook_hybridA_v3.ipynb`, through **Design 2's HTTP service**. It classifies one message (typed, or read from a file) or a whole labelled dataset (`.csv`, `.json` or `.txt`) with **live Claude extraction**. Every answer is evaluated against its label, and everything lands in one run folder: `metrics.json` (machine-readable) and `metrics.md` (readable). The output covers accuracy, precision, recall, F1 and the rest, calibration quality, coverage, latency, throughput, load time and memory.
+Design 2_1 serves a **calibrated** model bundle, trained by `mode1_2_production_notebook_hybridA_v3.ipynb`, through **Design 2's HTTP service**. It classifies one message (typed, or read from a file) or a whole labelled dataset (`.csv`, `.json` or `.txt`) with **live Claude extraction**. Every answer is evaluated against its label, and everything lands in one run folder: `metrics.json` (machine-readable) and `metrics.md` (readable). The output covers accuracy, precision, recall, F1 and the rest, calibration quality, coverage, latency, throughput, load time and memory.
 
 | | |
 |---|---|
@@ -11,9 +11,10 @@ Design 2_1 serves a **calibrated** model bundle, trained by `../mode1_2_producti
 
 > **Status (2026-12-03, after relocation).** This folder is now a stand-alone repository, `BR_SMS_Design2_Inference/`, with the reference data, modules and a **calibrated bundle** (`hybrid_claude-opus-4-6_02DEC2026`, calibrators fitted with `claude-opus-4-6`) in its root. Every path defaults to this folder, so no settings are needed.
 >
-> - **Tests:** 184 pass, 49 skipped, none fail. The skips need files that are not in this repository: `hybrid_sms_dataset.csv` (corpus rows used as test inputs, including both slow end-to-end tests and the live test), the v3 training notebook (the parity tests) and the sibling design folders (the copy and contract comparisons). With all of them present, the suite was 227 tests before the relocation.
+> - **Tests:** 186 pass, 49 skipped, none fail. One skip is the live test, which runs only with `DESIGN2_1_LIVE=1` (it spends API credit). The others need files that are not in this repository: `hybrid_sms_dataset.csv` (corpus rows used as test inputs, including both slow end-to-end tests), the v3 training notebook (the parity tests) and the sibling design folders (the copy and contract comparisons). With all of them present, the suite was 227 tests before the relocation.
 > - **Checked end to end:** `python -m inference.batch` on 3 made-up messages with null extraction (no Claude call) found the calibrated bundle by search, started the service from this folder and reported its `calibration_version` (`c3d40da3bd10b9fd`).
-> - **Not yet run:** a live run with Claude extraction on the calibrated bundle. The earlier live smoke run (5 of 5 answered) used the v2 bundle.
+> - **Live smoke test passed (2026-12-03)** on the calibrated bundle with live Claude extraction (`claude-opus-4-6`): 5 built-in messages, 5 of 5 answered (HTTP 200), no extraction errors, the `example.net` message overridden and the other four voted with calibrated fields filled; service ready in 9.3 s, client latency mean 4.0 s / p95 4.8 s. Its output was deleted (a test, not an inference run).
+> - **Not yet run:** an inference run on a new dataset.
 
 **This folder is independent** (D2_1i-01). It imports nothing from any other design folder. It reads, but never writes, the shared reference data, `url_verdict_v2_1.py`, `Additional Production Modules/` and the bundle. By default all of them are in this folder; every location is a setting, so they can live elsewhere.
 
@@ -37,7 +38,7 @@ A run needs the following. By default everything is in this folder; the shared f
 
 | File or folder | Used by | If absent |
 |---|---|---|
-| `hybrid_sms_dataset.csv` in `DATA_DIR` | sample rows used as test inputs, including the two slow end-to-end tests and the live test | those tests are skipped |
+| `hybrid_sms_dataset.csv` in `DATA_DIR` | sample rows used as test inputs, including the two slow end-to-end tests (the live test uses built-in messages instead) | those tests are skipped |
 | `mode1_2_production_notebook_hybridA_v3.ipynb` in `DATA_DIR` (or `DESIGN2_1_TRAINING_NOTEBOOK`) | the parity tests (`test_*_parity.py`, `test_calibration.py`) | skipped |
 | `../design1_1_depArchitecture/` | `test_runtime_copy.py` | skipped |
 | `../design2_1_depArchitecture/` | the 23-key contract comparison in `test_policy_and_calibrated_response.py` | skipped |
@@ -54,7 +55,7 @@ cd BR_SMS_Design2_Inference          # the repository root
 
 # Tests: no API spend. -m "not slow" skips the service starts and the full-corpus check (about 11 s)
 python -m pytest tests -q
-DESIGN2_1_LIVE=1 python -m pytest tests/test_live_smoke.py -q -s     # 5 real messages, at most 15 Claude calls
+DESIGN2_1_LIVE=1 python -m pytest tests/test_live_smoke.py -q -s     # 5 built-in messages, at most 15 Claude calls
 
 # Rebuild the notebook after editing any inference/*.py file
 python tools/build_notebook.py
@@ -182,13 +183,27 @@ BR_SMS_Design2_Inference/     the repository root (DATA_DIR, URL_VERDICT_DIR by 
 | `test_options.py` | Every fixed list of values in `options.py` equals the runtime's / service's; Section 2 names every accepted value and explains both values of every boolean; unlisted values are refused with the full list; CLI choices come from `options.py` (D2_1i-21) | source, notebook JSON |
 | `test_file_inputs.py` | `.csv` (BOM), `.json` (object, array, refusals), `.txt` (blank lines, line ids); single-message file: one accepted, several refused with the count and batch advice before any service start; label precedence (D2_1i-22) | synthetic files |
 | `test_notebook.py` | Every mirrored cell equals its module; the notebook is current; it runs end to end (slow) | as above |
-| `test_live_smoke.py` (live) | The whole pipeline with live Claude extraction; every answer has the 23 keys | 5 corpus rows, the calibrated bundle (both requirements on) |
+| `test_blacklist_default.py` | The default blacklist is r1 when `DATA_DIR` holds it, else r0; an explicit path wins; the classifier here loads r1 | temporary folders, reference data |
+| `test_live_messages.py` | The live test's built-in messages load as a labelled dataset (both classes, 15-call ceiling), and the URL gate routes them as the live test expects. Runs without Claude, on every `pytest` | `LIVE_MESSAGES`, null extraction |
+| `test_live_smoke.py` (live) | The whole pipeline with live Claude extraction: every answer is a 200 with the 23 keys, no extraction errors, the extractor is `claude-opus-4-6`, the URL override and the vote are both exercised, and every answer that reports the vote carries calibrated fields. No verdict is asserted | 5 built-in made-up messages (`tests/helpers.py` `LIVE_MESSAGES`), the calibrated bundle (both requirements on) |
 
-The corpus rows in the tests are **test inputs only**. An inference dataset never contains training data (D2_1i-14).
+The corpus rows in the tests are **test inputs only**. An inference dataset never contains training data (D2_1i-14). The live test sends no corpus rows: its messages are made up.
+
+**What the live test is for.** It checks that the live extraction path works (key, model id, parsing of Claude's replies, the response, calibrated fields). Run it after changing the extraction code, the model, the bundle or the environment. It does **not** measure accuracy and does not check a new dataset. Before a full run on a new dataset, send its first rows instead: `python -m inference.batch --dataset new.csv --max-messages 5 --confirm-spend` (at most 15 calls); that also checks the file's columns and labels. See *Pre-flight checks* in `docs/design2_1_inference_process_flow.md`.
 
 ---
 
 ## Change log
+
+### 2026-12-03 — Live smoke test uses built-in messages
+
+- **`tests/test_live_smoke.py` sends 5 built-in made-up messages** (`tests/helpers.py` `LIVE_MESSAGES`, written to a temporary CSV by `write_live_dataset()`), instead of 5 rows of `hybrid_sms_dataset.csv`. *Why:* the corpus is not in this repository, so the test could not run; and corpus rows are training data, which an inference run never sends (D2_1i-14).
+  - The messages: two fraud-like texts and one personal text without URLs, one message with a whitelisted `example.com` link, and one with an `example.net` link (reserved for documentation, not whitelisted), which the URL gate overrides on its own. Phone numbers are in the fictional 555-01xx range.
+  - New assertions: the `example.net` message takes the override, at least one message reaches the vote, and every answer that reports the vote carries `calibration_version`, `calibrated_score` in [0, 1] and `calibrated_risk_band`. No verdict is asserted: the test checks the plumbing, not accuracy.
+- **New `tests/test_live_messages.py`** checks, without Claude and on every `pytest`, that the built-in messages load as a labelled dataset and that the URL gate routes them as the live test expects.
+- **Docs:** D2_1i-18's test table and D2_1i-05's note (decisions), a *Pre-flight checks* section (process flow), the diagram's note, and this README. **Notebook:** Section 2, Block F's `MAX_MESSAGES` comment now gives the pre-flight for a new dataset (`MAX_MESSAGES = 5` first) and what the live test is for; comments only, notebook rebuilt.
+- **Tested:** 186 pass, 49 skipped (the live test, plus missing corpus CSV, training notebook and sibling designs). The live test's pipeline and assertions were run with null extraction and the `design1_parity` policy, which answers the vote without Claude: all pass apart from the extraction-only ones. The live test itself has not been run with Claude.
+- **Live run (same day):** `DESIGN2_1_LIVE=1 python -m pytest tests/test_live_smoke.py` passed in 21 s with 5 live Claude calls: 5 of 5 answered, no extraction errors, `live-5` overridden, the other four voted with calibrated scores. The pytest output folder was deleted afterwards. Not an evaluation: 5 made-up messages say nothing about accuracy (one benign message with a whitelisted link, `live-4`, was voted fraud).
 
 ### 2026-12-03 — Blacklist r1 by default
 
@@ -266,9 +281,9 @@ The corpus rows in the tests are **test inputs only**. An inference dataset neve
 | ~~Decision-id clash~~ | Resolved 2026-12-03: this folder's ids are now `D2_1i-nn`. |
 | ~~Response contract~~ | Resolved 2026-12-03: 23 keys in the benchmark's order. |
 | Same package name as the benchmark | Both folders have a `design2_1` package. They never share a process today; rename one if they ever must. |
-| ~~A calibrated v3 bundle~~ | Resolved 2026-12-03: `hybrid_claude-opus-4-6_02DEC2026` is in this folder. Not yet run live. |
+| ~~A calibrated v3 bundle~~ | Resolved 2026-12-03: `hybrid_claude-opus-4-6_02DEC2026` is in this folder; the live smoke test passed on it. |
 | ~~Blacklist version~~ | Resolved 2026-12-03: the runtime loads `blacklist_v1.1_r1.json`, the blacklist the bundle's manifest records, and falls back to `blacklist_v1.1_r0.json` only when r1 is not in `DATA_DIR`. |
-| Test inputs | `hybrid_sms_dataset.csv` is not in this repository, so the end-to-end and live tests skip. |
+| Test inputs | `hybrid_sms_dataset.csv` is not in this repository, so the two slow end-to-end tests skip. (The live test no longer needs it.) |
 | `CONCURRENCY = 4` | A default, not measured against the account's rate limits. |
 
 ### 2026-12-03 — Design documents written (before the code)

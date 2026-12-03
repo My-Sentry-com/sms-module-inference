@@ -208,6 +208,16 @@ No metrics are computed for a single message without a label. With `--label`, th
 
 ---
 
+## Pre-flight checks before a full run
+
+Added 2026-12-03. None of these is a stage of the pipeline; they are the checks worth running before spending on a full dataset.
+
+| Check | Command | Claude calls | What it shows |
+|---|---|---|---|
+| Test suite | `python -m pytest tests -q` | none | The code, the bundle (`hybrid_claude-opus-4-6_02DEC2026`, both load checks) and the reference data (blacklist r1) work together. Includes the check of the live test's built-in messages. |
+| Live smoke test | `DESIGN2_1_LIVE=1 python -m pytest tests/test_live_smoke.py -q -s` | at most 15 | The live extraction path works end to end: the key, the model id, the parsing of Claude's replies, the 23-key response, and the calibrated fields. It uses 5 built-in made-up messages, so it needs no data file and sends no training data (D2_1i-14). Run it after changing the extraction code, the model, the bundle or the environment. It says nothing about accuracy. |
+| Capped batch on the new dataset | `python -m inference.batch --dataset new.csv --max-messages 5 --confirm-spend`; in the notebook, `MAX_MESSAGES = 5` (Block F) | at most 15 | Everything the live test shows, **plus** the new file's columns, ids, label mapping and outputs. This is the pre-flight for a new dataset. Then run without `--max-messages`; that run's `metrics.md` is the evaluation. |
+
 ## The notebook
 
 `design2_1_inference.ipynb` runs the same stages in the same order, one section each:

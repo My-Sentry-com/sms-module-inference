@@ -52,4 +52,4 @@ def test_bundle_without_calibrators(uncalibrated_bundle):
     with pytest.raises(UnsupportedBundle, match="require_calibrators"):
         load_bundle(uncalibrated_bundle, require_calibrators=True, expected_extractor_model="claude-opus-4-6")
     b, _ = load_bundle(uncalibrated_bundle, require_calibrators=False, expected_extractor_model="claude-opus-4-6")
-    assert b.calibrators is None                    # nothing to match: loads (tests, live smoke run)
+    assert b.calibrators is None                    # nothing to match: loads (the no-calibrators path)
