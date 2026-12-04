@@ -8,13 +8,15 @@ Design 2_1 serves a **calibrated** model bundle, trained by `mode1_2_production_
 | Diagrams | [`docs/design2_1_inference_architecture_diagram.md`](docs/design2_1_inference_architecture_diagram.md) |
 | Process flow | [`docs/design2_1_inference_process_flow.md`](docs/design2_1_inference_process_flow.md) |
 | Notebook | [`design2_1_inference.ipynb`](design2_1_inference.ipynb): the same pipeline in one place, with analysis cells |
+| Reports | False-alarm test on genuine business texts: [leadership](docs/reports/2026-12-03_false_alarm_test_leadership.md) · [developers](docs/reports/2026-12-03_false_alarm_test_developers.md) |
+| Notes | [`Notes.md`](Notes.md): working notes behind the reports (reason codes, benign and fraud message analyses, how to reduce false positives) |
 
-> **Status (2026-12-03, after relocation).** This folder is now a stand-alone repository, `BR_SMS_Design2_Inference/`, with the reference data, modules and a **calibrated bundle** (`hybrid_claude-opus-4-6_02DEC2026`, calibrators fitted with `claude-opus-4-6`) in its root. Every path defaults to this folder, so no settings are needed.
+> **Status (2026-12-04).** This folder is a stand-alone repository, `BR_SMS_Design2_Inference/`, with the reference data, modules and **two calibrated bundles** in its root: `hybrid_claude-opus-4-6_02DEC2026` and `hybrid_claude-opus-4-6_03DEC2026`, both with calibrators fitted with `claude-opus-4-6`. Every path defaults to this folder. **Choose a bundle for every run** (`--bundle-run-stamp` / `--bundle`, or `BUNDLE_RUN_STAMP` / `BUNDLE_PATH` in the notebook): with two in the folder, the bundle search stops (see *Bundle* under Quick start).
 >
+> - **First inference runs (2026-12-03 and 2026-12-04)** on `SMS_legit_masked_senders_as_is.csv`, 49 genuine (all `HAM`) masked business texts. The 02DEC2026 bundle flagged **41 of 49 as fraud**, and the 03DEC2026 bundle **40 of 49**. Neither is ready for real users. The cause is on the training side (training data, extraction prompt, voter thresholds), not in this pipeline. See the [reports](docs/reports/).
 > - **Tests:** 186 pass, 49 skipped, none fail. One skip is the live test, which runs only with `DESIGN2_1_LIVE=1` (it spends API credit). The others need files that are not in this repository: `hybrid_sms_dataset.csv` (corpus rows used as test inputs, including both slow end-to-end tests), the v3 training notebook (the parity tests) and the sibling design folders (the copy and contract comparisons). With all of them present, the suite was 227 tests before the relocation.
-> - **Checked end to end:** `python -m inference.batch` on 3 made-up messages with null extraction (no Claude call) found the calibrated bundle by search, started the service from this folder and reported its `calibration_version` (`c3d40da3bd10b9fd`).
+> - **Checked end to end:** `python -m inference.batch` on 3 made-up messages with null extraction (no Claude call) found the 02DEC2026 bundle by search (then the only one), started the service from this folder and reported its `calibration_version` (`c3d40da3bd10b9fd`).
 > - **Live smoke test passed (2026-12-03)** on the calibrated bundle with live Claude extraction (`claude-opus-4-6`): 5 built-in messages, 5 of 5 answered (HTTP 200), no extraction errors, the `example.net` message overridden and the other four voted with calibrated fields filled; service ready in 9.3 s, client latency mean 4.0 s / p95 4.8 s. Its output was deleted (a test, not an inference run).
-> - **Not yet run:** an inference run on a new dataset.
 
 **This folder is independent** (D2_1i-01). It imports nothing from any other design folder. It reads, but never writes, the shared reference data, `url_verdict_v2_1.py`, `Additional Production Modules/` and the bundle. By default all of them are in this folder; every location is a setting, so they can live elsewhere.
 
@@ -29,7 +31,7 @@ A run needs the following. By default everything is in this folder; the shared f
 | Reference data: `Whitelist_v1.4.json`, `blacklist_v1.1_r1.json` (or `blacklist_v1.1_r0.json`, used only if r1 is absent), `brand_canonical_map_v12.json`, `curated_legitimate_domains_v14.json`, `SenderID_Database_full.json` | this folder (`DATA_DIR`) | About 830 MB. Only r1 is in the repository; r0 is a local fallback and gitignored. Every `.json` file is stored with Git LFS (`.gitattributes`), so run `git lfs pull` after cloning. Each file name is also a setting (`whitelist_path`, …). |
 | `url_verdict_v2_1.py` | this folder (`URL_VERDICT_DIR`) | |
 | `senderid_verdict.py`, `brand_matching.py` | `Additional Production Modules/` (`MODULES_DIR`) | |
-| A **calibrated** bundle: `output_5_direct_inference_bundle_<RUN_STAMP>.pkl` plus its `…_manifest_<RUN_STAMP>.json` | this folder: `output_5_direct_inference_bundle_hybrid_claude-opus-4-6_02DEC2026.pkl` and its manifest (bundle search, or `BUNDLE_PATH`) | Produced by `mode1_2_production_notebook_hybridA_v3.ipynb`; calibrators fitted with `claude-opus-4-6`, so both requirements (`REQUIRE_CALIBRATORS`, `REQUIRE_EXTRACTOR_MATCH`) stay on. |
+| A **calibrated** bundle: `output_5_direct_inference_bundle_<RUN_STAMP>.pkl` plus its `…_manifest_<RUN_STAMP>.json` | this folder: `output_5_direct_inference_bundle_hybrid_claude-opus-4-6_02DEC2026.pkl` and `…_03DEC2026.pkl`, each with its manifest. Choose one with `BUNDLE_RUN_STAMP` or `BUNDLE_PATH` | Produced by `mode1_2_production_notebook_hybridA_v3.ipynb`; calibrators fitted with `claude-opus-4-6`, so both requirements (`REQUIRE_CALIBRATORS`, `REQUIRE_EXTRACTOR_MATCH`) stay on. 03DEC2026 is a retune of 02DEC2026 (balanced decision tree, lower GO threshold, new calibrators); the developer report compares them. |
 | `ANTHROPIC_API_KEY` | the environment, or this folder's `.env` (`ENV_FILE`; gitignored, see `.env.example`) | Not needed with `NULL_EXTRACTION = True` (tests only) |
 | Your messages: `.csv`, `.json` or `.txt` | `DATASET_PATH` (batch) or `SINGLE_MESSAGE_FILE` (single) | Or type a single message in the notebook's Block H |
 | Python environment `fraudDetect_SmsModule` | conda | Packages pinned in **`requirements_25OCT2026_SmsModule.txt`** in this folder (a conda export; recreate with `conda create -n fraudDetect_SmsModule --file requirements_25OCT2026_SmsModule.txt`, then pip-install the `pypi_0` entries) |
@@ -43,7 +45,7 @@ A run needs the following. By default everything is in this folder; the shared f
 | `../design1_1_depArchitecture/` | `test_runtime_copy.py` | skipped |
 | `../design2_1_depArchitecture/` | the 23-key contract comparison in `test_policy_and_calibrated_response.py` | skipped |
 
-The tests use the calibrated bundle above (`tests/conftest.py` `BUNDLE`). Tests that need a bundle **without** calibrators (the v2 shape) use a copy of it with the calibrators removed, written to a temporary folder; no v2 bundle is needed.
+The tests use the 02DEC2026 bundle by name (`tests/conftest.py` `BUNDLE`), so they are unaffected by the second bundle. Tests that need a bundle **without** calibrators (the v2 shape) use a copy of it with the calibrators removed, written to a temporary folder; no v2 bundle is needed.
 
 ---
 
@@ -76,7 +78,15 @@ python -m inference.single --message-file path/to/one_message.json --confirm-spe
 
 The extractor key is read from `ANTHROPIC_API_KEY`, or copied from this folder's `.env` if it is not set. It is never printed or written anywhere.
 
-**Bundle.** With no `--bundle`, the pipeline searches this folder (recursively) for `output_5_direct_inference_bundle*.pkl`. It keeps only calibrated bundles whose calibrators were fitted with `claude-opus-4-6`, and requires **exactly one** (D2_1i-04). Today that is `output_5_direct_inference_bundle_hybrid_claude-opus-4-6_02DEC2026.pkl`. If you add another run (for example a v3 `outputs_hybridA_v3/<RUN_STAMP>/` folder), choose one with `--bundle-run-stamp hybrid_claude-opus-4-6_02DEC2026` or `--bundle path/to.pkl`.
+**Bundle.** With no `--bundle`, the pipeline searches this folder (recursively) for `output_5_direct_inference_bundle*.pkl`. It keeps only calibrated bundles whose calibrators were fitted with `claude-opus-4-6`, and requires **exactly one** (D2_1i-04). This folder now holds **two** that qualify, `…_02DEC2026.pkl` and `…_03DEC2026.pkl`, so a search without a filter stops and lists both candidates. Choose one:
+
+```bash
+python -m inference.batch --dataset path/to/labelled.csv --bundle-run-stamp hybrid_claude-opus-4-6_03DEC2026 --confirm-spend
+python -m inference.batch --dataset path/to/labelled.csv \
+    --bundle output_5_direct_inference_bundle_hybrid_claude-opus-4-6_02DEC2026.pkl --confirm-spend
+```
+
+In the notebook, set `BUNDLE_RUN_STAMP = "hybrid_claude-opus-4-6_03DEC2026"` (or `BUNDLE_PATH`) in Block C. Started directly, without the pipeline, the runtime's and service's own default (`python -m service`) is still the 02DEC2026 bundle.
 
 To run a bundle **without** calibrators (the v2 bundle), switch the requirements off explicitly; the calibrated fields are then null:
 
@@ -145,7 +155,9 @@ Run folders contain message-derived content and are **gitignored**.
 BR_SMS_Design2_Inference/     the repository root (DATA_DIR, URL_VERDICT_DIR by default)
 ├── README.md                 this file
 ├── design2_1_inference.ipynb the pipeline in one notebook
+├── Notes.md                  working notes behind the reports
 ├── docs/                     decisions, diagram, process flow
+│   └── reports/              false-alarm test reports (leadership, developers)
 ├── design2_1/                runtime: Design 1_1 (calibration) + Design 2's blacklist lock
 ├── service/                  Design 2's FastAPI service + fail_closed_vote + the 23-key calibrated response
 ├── inference/                the pipeline: options (every fixed list of values), settings, labels,
@@ -162,6 +174,9 @@ BR_SMS_Design2_Inference/     the repository root (DATA_DIR, URL_VERDICT_DIR by 
 ├── Additional Production Modules/   senderid_verdict.py, brand_matching.py   (MODULES_DIR)
 ├── output_5_direct_inference_bundle_hybrid_claude-opus-4-6_02DEC2026.pkl
 ├── output_5_direct_inference_bundle_manifest_hybrid_claude-opus-4-6_02DEC2026.json
+├── output_5_direct_inference_bundle_hybrid_claude-opus-4-6_03DEC2026.pkl
+├── output_5_direct_inference_bundle_manifest_hybrid_claude-opus-4-6_03DEC2026.json
+├── SMS_legit_masked_senders_as_is.csv   49 genuine masked business texts (the reports' test set)
 └── requirements_25OCT2026_SmsModule.txt   the conda environment
 ```
 
@@ -194,6 +209,15 @@ The corpus rows in the tests are **test inputs only**. An inference dataset neve
 ---
 
 ## Change log
+
+### 2026-12-04 — False-alarm test, reports and a second bundle
+
+- **First inference runs on a new dataset:** `SMS_legit_masked_senders_as_is.csv`, 49 genuine masked business texts, all labelled `HAM`, run with live Claude extraction. *Why:* to measure false alarms on the kind of messages the target users actually receive.
+  - 02DEC2026 bundle: 41 of 49 flagged as fraud (false-positive rate 0.84). 03DEC2026 bundle: 40 of 49 (0.82). Both runs had 49 of 49 answered and no extraction errors.
+  - Main cause: one rule that Claude switches on (most often "suspicious link", which it sets for almost any business link) is enough to make the vote say fraud. The URL override and the in-run blacklist learning add the rest. The set has no scams, so recall was not measured.
+- **Added `docs/reports/`:** a [leadership report](docs/reports/2026-12-03_false_alarm_test_leadership.md) and a [developer report](docs/reports/2026-12-03_false_alarm_test_developers.md), each naming the bundle files, hashes and run folders behind every result. **Added `Notes.md`** with the working analyses behind them.
+- **Added the 03DEC2026 bundle and manifest.** *Why:* the reports compare it with 02DEC2026. With two qualifying bundles in the folder, the bundle search requires `BUNDLE_RUN_STAMP` or `BUNDLE_PATH` (Quick start, *Bundle*). The tests, the runtime and the service still default to 02DEC2026.
+- **Added `SMS_legit_masked_senders_as_is.csv`,** so the test can be repeated. `SMS_legit_masked_DRAFT.xlsx` stays out of the repository.
 
 ### 2026-12-03 — Live smoke test uses built-in messages
 
@@ -285,6 +309,8 @@ The corpus rows in the tests are **test inputs only**. An inference dataset neve
 | ~~Blacklist version~~ | Resolved 2026-12-03: the runtime loads `blacklist_v1.1_r1.json`, the blacklist the bundle's manifest records, and falls back to `blacklist_v1.1_r0.json` only when r1 is not in `DATA_DIR`. |
 | Test inputs | `hybrid_sms_dataset.csv` is not in this repository, so the two slow end-to-end tests skip. (The live test no longer needs it.) |
 | `CONCURRENCY = 4` | A default, not measured against the account's rate limits. |
+| False positives on genuine business texts | Open (2026-12-04): 41 of 49 (02DEC2026) and 40 of 49 (03DEC2026) genuine texts flagged. Needs a training cycle; see the [reports](docs/reports/) for the recommendations. |
+| Which bundle is the default | Open: two calibrated bundles are in the folder, and the runtime, service and tests default to 02DEC2026. Decide which to keep as the default, or keep only one in the folder. |
 
 ### 2026-12-03 — Design documents written (before the code)
 
