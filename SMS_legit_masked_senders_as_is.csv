@@ -1,0 +1,50 @@
+dataset_row_id,message,sender,receiverISOCountryCode,label
+1,Thank you so much for your recent Silk & Snow purchase! How would you rate your experience on a scale of 1-5? reptn.io,73732,CA,HAM
+2,"<UNIVERSITY_1>- Hi <PERSON_1>, this is <PERSON_2> with <UNIVERSITY_1>. I noticed you had inquired about our certificate programs and I'd love to hear more about your interest and goals. Please feel free to set up a time here that would be good for us to connect: calendly.com Text STOP to end",h_9a1c137960be,CA,HAM
+3,"Hi <PERSON_1>, You're receiving this text because your host is partnered with Truvi's Know Your Guest, and requires all guests to complete our verification process before they check-in. Please use the link below to verify ahead of your upcoming stay at <PROPERTY_1> from <DATE_1> to <DATE_2>. truvi.com If you need assistance verifying or encounter any technical issues, please email <EMAIL_1> Regards, Know Your Guest (A Truvi Solution)",h_cd73dc0ad022,CA,HAM
+4,The activation of <PHONE_1> and your Fizz mobile plan is complete. Time now to configure your phone: fizz.ca,<UNKNOWN>,CA,HAM
+5,You just got your first rollover! We applied 36.47 GB to your next billing period. Learn about rollover fizz.ca,<UNKNOWN>,CA,HAM
+6,"From <PERSON_1>- This is a reminder that if you haven't created a login and joined the <ORG_1>, you can do so with the directions below. Thank you so much for your participation – <PERSON_1>. Click this link to join our fundraiser vraise.org",h_7fce33a99e2e,CA,HAM
+7,"Hi <PERSON_1>, <ORG_1> has rescheduled your appointment to <DATE_1> at <TIME_1> MDT. View details at squareup.com",h_df09d8b2b784,CA,HAM
+8,<ORG_1>: $30 HAIRCUTS in October at participating <LOC_1> Shops! Tues-Thurs only. Use code: 30FALL Check-In: klo7.io Text STOP to opt-out,h_d7ae4aa024b2,CA,HAM
+9,<ORG_1>: <LOC_1> is under NEW ownership! Guest Appreciation $30 Cuts until <DATE_1>. CODE: TXT Check-In: klo7.io Text STOP to opt-out,h_d7ae4aa024b2,CA,HAM
+10,"<ORG_1> Final Reminder: If you intend to continue swimming in the Summer, we don't want you to miss out! Spots not secured with payment today, <DATE_1>, will be available to our waitlist. Pay online at trueblueswim.ca or email your location directly. Please disregard if you have already paid! (NO REPLY)",h_8cc9775ee54f,CA,HAM
+11,"Thanks for parking at the <ORG_1>. Should you need more parking, you can purchase it through Parkedin- Zone ID <ZONE_ID_1> parkedin.com",h_4c634d74a277,CA,HAM
+12,"Client reviews help us succeed in our community! We'd love if you could leave us a review: jbbr.io Do not respond, this number cannot receive replies.",h_a59c8257eb5e,CA,HAM
+13,"Hi <PERSON_1>, your feedback is important to us! Leave a review or contact us to let us know how you think we can improve. jbbr.io Do not respond, this number cannot receive replies.",h_a59c8257eb5e,CA,HAM
+14,HelloFresh: Next week's menu is ready! Select your meals by <DATE_1> <TIME_1>. sfmsg.co Reply STOP to end texts.,346346,CA,HAM
+15,"ContactsExpress: <PERSON_1>, your next order of contacts just got better! Enjoy up to 50% off contacts! Shop Now: itbl.co Text STOP to opt out.",h_98af81e6f51f,CA,HAM
+16,You just earned 27 Points at <ORG_1>! Reward details: squareup.com Text STOP to opt out,h_939b7a69d091,CA,HAM
+17,"SDM: The Family & Friends event is back! Click for 20% off or use ""JULFF20"" online: smrt.am Msg&DataRatesApply STOP=stop, HELP=help",736898,CA,HAM
+18,"SDM: Fri & Sat ONLY! Earn $25 in value - that's 25,000 points! View your offer here: smrt.am Msg & Data Rates Apply STOP=stop,HELP=help",736898,CA,HAM
+19,community.com Early access is yours ✅ Whitecaps FC single match presale for the back half of the season is on now! Tap the link + use code SMS2026 Reply STOP to stop.,h_a291f99f4c43,CA,HAM
+20,"Your estimated seating time: <TIME_1>-<TIME_2>. Download Yelp app to see live wait time: yelp.to Reply 2 to confirm, 3 to cancel.",h_434efe3b8d0a,CA,HAM
+21,"KITS: Save 20% off your contacts! The matches are getting tense, don't miss a single detail from the couch or the stands. Use code SUMMER20. Shop now: itbl.co Text STOP to opt out",h_d4743428a215,CA,HAM
+22,Parking for plate <PLATE_1> at <LOC_1> : <LOC_1> expires at <TIME_1>. Buy more time or depart before then. smrtpass.net,h_08eb391fbe22,CA,HAM
+23,PAC Live: Your tickets for FIFA FAN FESTIVAL - <DATE_1> are ready to download! Click here for your tickets: tk.fan,h_7b37469839a6,CA,HAM
+24,"<PERSON_1>, a reminder: Payment due on your Flexiti account ending in <ACCT_FRAG_1>. Pay via online banking or email <EMAIL_1> with questions. Reply STOP to unsubscribe. Std msg rates apply.",353901,CA,HAM
+25,Thanks for signing up for COBS Club in bakery! Complete your sign up here: klv4.io Text STOP to opt-out Info: klv4.io,h_8c7620d0df49,CA,HAM
+26,"Hi <PERSON_1>, it’s Fido. 👋 Here comes the sun… and the savings. ☀️Add a second line with the Galaxy S26 (for $0 down!) and get a 60GB 5G plan for just $50/mo. after Auto-Pay. Plus, get a one-time $150 bill credit when you add a line with a new phone on financing. Device Setup Charge of $40 may apply. 📱 Add a line online: fido.ca 🛍️ Or visit us in-store. To view available offers, sign in to your account at fido.ca. Questions? Visit fido.ca. Reply unsubscribe if you'd like to opt-out of Fido marketing text messages.",4750,CA,HAM
+27,"Hi <PERSON_1>, don’t miss this offer from our friends at Rogers — just for Fido customers. Get the power of 5G to connect faster and in more places 🚀 Make the switch to a Rogers Mobile plan today and you’ll unlock Unlimited data for only $65/mo. after Automatic Payments Discount. Plus enjoy Rogers Satellite at no extra cost. 🛍️Visit a local Rogers store to switch and save today rogers.com Questions? Visit fido.ca. Reply unsubscribe if you'd like to opt-out of Fido marketing text messages.",4750,CA,HAM
+28,RW&CO Our Private Sale ends soon. Don't miss out on 40% off! Shop Now: rw-co.com STOPRWCO to cancel. bit.ly,75709,CA,HAM
+29,"Hi <PERSON_1>, it's <PERSON_2> from the Fido store in the <LOC_1> . I want to make sure you don't miss out on your exclusive offer from Rogers. For more details, head over to the store or give me a call – I’m here to help. Hope to see you soon To opt out: fido.ca",h_b8201db27540,CA,HAM
+30,Continue your identity verification at onfido.com,h_c720c60c75e6,CA,HAM
+31,arrive soon. To track your delivery go to Order details: w-mt.ca. Reply HELP for info; STOP to opt out.,92568,CA,HAM
+32,Hey there! Your Walmart order <ORDER_ID_1> was delivered and we'd love your feedback w-mt.ca. Txt STOP to opt-out.,92568,CA,HAM
+33,Hey there! Your Walmart grocery order has been modified. Check your order details w-mt.ca. Txt STOP to opt-out.,92568,CA,HAM
+34,Your Walmart order is ready for pickup. Bring reusable bags and check-in when you are on your way: w-mt.ca. Reply HELP for info; STOP to opt out.,92568,CA,HAM
+35,Your Walmart order is ready for pickup! Bring reusable bags and check in when you're on the way w-mt.ca. Reply HELP for info; STOP to opt out.,92568,CA,HAM
+36,"Your confirmation code is <OTP_1>. Reply w/ Help for Help, Stop to Cancel. Message freq. may vary. Msg & data rates may apply. Info: getrave.com",h_b0c7775c41ad,CA,HAM
+37,"Your phone is confirmed. Reply HELP for Help, STOP to Cancel. Msg&data rates may apply. Message freq. may vary, Info: getrave.com",h_b0c7775c41ad,CA,HAM
+38,"[URGENT] <UNIVERSITY_1>: This is a test of the <UNIVERSITY_2> System. For more info about the <UNIVERSITY_2> system, please visit <URL>.",h_b0c7775c41ad,CA,HAM
+39,"Hey Virgin Plus Member, set sail on your next vacation with an award-winning cruise! Visit vpc.ca to get up to 15% off with Virgin Voyages! ( vpc.ca )",433376,CA,HAM
+40,"Hey Virgin Plus Member, check out The Holiday Shop at Ardene - your one-stop destination for all your gifting needs! Visit vpc.ca to get an extra 10% off! ( vpc.ca )",433376,CA,HAM
+41,"Hey Virgin Plus Member, planning your next getaway? Book a small-group tour with G Adventures! Visit vpc.ca to get 15% off! ( vpc.ca )",433376,CA,HAM
+42,<STOP_CODE_1> (337) <TIME_1> <TIME_2> Real-time Next Bus @ translink.ca Data rates apply,33333,CA,HAM
+43,Hi there! This is a reminder that registration is open for your <TERM_1> courses at <UNIVERSITY_1>. Please be sure to register right away and refer to your <UNIVERSITY_1> email for more information. Please reach out to <EMAIL_1> with any questions or for help registering.,h_b5f31b103d06,CA,HAM
+44,"Amazon: Your code is <OTP_1>. Don't share it. If you didn't request it, deny here amazon.ca",6001,CA,HAM
+45,TD will not send you sign-in links by text. Beware of scams. Do not reveal this code. We will not contact you for it. Your security code is <OTP_1>.,<UNKNOWN>,CA,HAM
+46,<OTP_1> is your one-time Amex SafeKey Code for <AMOUNT_1> at <MERCHANT_1>. Never share this code. Valid for Card ending in <ACCT_FRAG_1>. Std msg rates apply.,<UNKNOWN>,CA,HAM
+47,"Hello. This is Samsung Customer Service. As requested, please click on the link below to initiate live chat. sprinklr.com",83356,CA,HAM
+48,"Rogers Service Message: Welcome to Rogers Satellite. You have now entered the satellite coverage area and have access to text messaging services. Some features may not be available on unoptimized devices. In case of an emergency, send a text to 911 with current location, details about your emergency, and your phone's remaining battery life. Voice calls and data services are not available. Photos and videos will not send. Maintain your satellite connection by staying outdoors and in clear view of the sky.",83356,CA,HAM
+49,"Hello, We are currently updating our employee roster and would like to confirm whether you wish to remain active with us. If you would like to continue receiving work opportunities, please reply with: • Your current availability (Full-Time, Part-Time, On-Call, or Not Available) • Any new construction certifications or tickets you have obtained since joining us If we do not receive a response, we will consider you inactive and proceed with offboarding until we hear from you in the future. Thank you, <STAFFING_FIRM_1> Team",h_a0526509436e,CA,HAM
