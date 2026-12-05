@@ -76,10 +76,13 @@ def test_ow_matches_fraudrules(bundle):
     fr = ns["FraudRules"](bundle.ow_weights, bundle.ow_threshold)
     X = _grid()
     ref_s, ref_p = fr.score(X), fr.predict(X)
-    for x, s, p in zip(X, ref_s, ref_p):
-        ours = scoring.ow_score(x, bundle.ow_weights_array)
-        assert ours == float(s)
-        assert scoring.ow_vote(ours, bundle.ow_threshold) == int(p)
+    ours = np.array([scoring.ow_score(x, bundle.ow_weights_array) for x in X])
+    # FraudRules.score multiplies the whole grid at once; ow_score multiplies one row. In float32
+    # the sums can be added in a different order and round one step apart (about 1e-7), depending
+    # on the CPU. The score is therefore compared to 1e-6, as the GO check above is; the vote,
+    # which is what the ensemble uses, must match on every row.
+    np.testing.assert_allclose(ours, ref_s.astype(np.float64), rtol=0, atol=1e-6)
+    assert [scoring.ow_vote(s, bundle.ow_threshold) for s in ours] == [int(p) for p in ref_p]
 
 
 def test_dt_path_and_dissenter_match_cell67(bundle):
