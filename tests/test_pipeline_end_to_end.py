@@ -100,7 +100,7 @@ def test_run_b_every_row_voted_metrics_and_calibration(world):
 
 
 def test_single_message_from_a_json_file(world, corpus_rows):
-    """D2_1i-22: one message read from a .json file, through a real service; 23-key response (D2_1i-07)."""
+    """D2_1i-22: one message read from a .json file, through a real service; 25-key response (D2_1i-07, D2_1i-23)."""
     from inference.single import classify_single
     from service.contract import RESPONSE_KEYS
 

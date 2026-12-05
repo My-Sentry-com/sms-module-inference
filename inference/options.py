@@ -2,15 +2,15 @@
 Every setting that only accepts a value from a fixed list, with EVERY accepted value and what it
 does, in one place (D2_1i-21).
 
-Why this file exists: the notebook's GATE_SCOPE showed one value with no hint that a second one
-existed. To stop that happening again:
+Why this file exists: the notebook's GATE_SCOPE (retired since, D2_1i-24) showed one value with
+no hint that a second one existed. To stop that happening again:
 
   * PipelineSettings.validate() checks each of these settings against the keys below, so a value
     that is accepted is always a value that is documented here;
   * the command-line flags take their `choices=` from here (inference/batch.py, inference/single.py);
   * tests/test_options.py fails when
       - a list here differs from the runtime's or the service's own list
-        (design2_1/config.py VALID_GATE_SCOPES / VALID_LLM_METHODS, service/settings.py POLICIES),
+        (design2_1/config.py VALID_LLM_METHODS, service/settings.py POLICIES),
       - the notebook's Section 2 configuration cell does not name every accepted value,
       - a file suffix accepted by inference/dataset.py is missing here.
 
@@ -23,16 +23,9 @@ Booleans are not listed: each one's True and False are explained where it is def
 
 from __future__ import annotations
 
-# ── GATE_SCOPE / gate_scope — how far URL Hard Override #1 reaches ───────────
-# Same list as design2_1/config.py VALID_GATE_SCOPES and url_verdict_v2_1.VALID_GATE_SCOPES.
-GATE_SCOPES = {
-    "non_whitelisted": "Fail-closed: ANY URL domain not on the whitelist forces a fraud verdict "
-                       "(an unknown domain is treated like a blacklisted one). What the v3 training "
-                       "notebook runs, so the bundle's figures assume it. DEFAULT.",
-    "blacklisted_only": "Only a blacklisted domain forces the verdict; an unknown domain reaches the "
-                        "voters as a weighted signal instead. url_verdict's own default (pre-v3).",
-}
-DEFAULT_GATE_SCOPE = "non_whitelisted"
+# GATE_SCOPE / gate_scope was retired (D2_1i-24): the combination table
+# (design2_1/combination.py, D2_1i-23) fixes what every kind of link does. Its old
+# "non_whitelisted" behaviour is what the table does; "blacklisted_only" is gone.
 
 # ── LLM_METHOD / llm_method — which extractor the service calls ──────────────
 # The runtime and the stand-alone service accept CLAUDE, API (OpenRouter/DeepSeek) and LOCAL
@@ -87,7 +80,6 @@ DEFAULT_SINGLE_SOURCE = "text"
 
 # Setting name (as in PipelineSettings / Section 2) -> its accepted values, for validation and tests.
 CHOICE_SETTINGS = {
-    "gate_scope": GATE_SCOPES,
     "llm_method": LLM_METHODS,
     "extraction_failure_policy": POLICIES,
 }

@@ -16,6 +16,7 @@ with warnings.catch_warnings():
     warnings.simplefilter("ignore")
     from fastapi.testclient import TestClient
 
+from design2_1 import combination
 from service import contract, metrics
 from service import placeholders as ph
 from service.app import create_app
@@ -29,7 +30,7 @@ MSG = {"event_id": "e1", "sender": "+15555550100", "receiverISOCountryCode": "US
 
 def _settings(tmp_path, **kw) -> ServiceSettings:
     kw.setdefault("extraction_failure_policy", "degraded")       # Design 2's checks, Design 2's policy
-    return ServiceSettings(gate_scope="non_whitelisted", llm_method=None, null_extraction=True,
+    return ServiceSettings(llm_method=None, null_extraction=True,
                            api_key_env=KEY_ENV, log_dir=str(tmp_path / "logs"), **kw)
 
 
@@ -45,7 +46,8 @@ def client(classifier, tmp_path, monkeypatch):
 def test_health_and_readiness(client):
     assert client.get("/healthz").json() == {"status": "ok"}
     r = client.get("/readyz").json()
-    assert r["ready"] and r["gate_scope"] == "non_whitelisted"               # D2-13: surfaced
+    assert r["ready"] and "gate_scope" not in r                              # D2_1i-24: retired
+    assert r["combination_rules_version"] == combination.RULE_TABLE_VERSION  # replaces it
 
 
 def test_not_ready_before_load(classifier, tmp_path, monkeypatch):
@@ -147,7 +149,7 @@ def test_full_trace_log_is_refused_off_loopback(tmp_path):
 def test_settings_validation(tmp_path):
     with pytest.raises(ValueError):
         _settings(tmp_path, extraction_failure_policy="fail_open")
-    with pytest.raises(ValueError):
-        ServiceSettings(gate_scope="default", llm_method=None, null_extraction=True)      # no default (D2-13)
+    with pytest.raises(ValueError, match="D2_1i-24"):           # gate_scope is retired, and says so
+        ServiceSettings.from_json('{"gate_scope": "non_whitelisted", "llm_method": null, "null_extraction": true}')
     s = _settings(tmp_path, workers=2)
     assert ServiceSettings.from_json(s.to_json()) == s

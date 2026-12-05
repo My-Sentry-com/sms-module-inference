@@ -55,7 +55,8 @@ def content_free(record: Optional[Mapping[str, Any]], response: Mapping[str, Any
             "extraction_failed": contract.extraction_failed(record),
             "extraction_attempts": extraction.get("attempts"),
             "extraction_sleep_s": extraction.get("sleep_s"),
-            "gate_scope": record.get("gate_scope"),
+            "fired_rule": record.get("fired_rule"),            # enum: combination.py rule ids (D2_1i-23)
+            "url_class": (record.get("rule_evidence") or {}).get("url_class"),  # enum: combination.URL_CLASSES
             "timing_ns": record.get("timing_ns"),
         })
     return line

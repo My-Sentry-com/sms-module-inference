@@ -1,5 +1,5 @@
 """
-D2_1i-06 (fail_closed_vote), D2_1i-07 (the 23-key response with calibrated fields, the design 2_1
+D2_1i-06 (fail_closed_vote), D2_1i-07 (the 25-key response with calibrated fields, the design 2_1
 benchmark's order) and D2_1i-08
 (the full record is logged, including for a 503) — at the contract and through the HTTP app.
 """
@@ -49,12 +49,14 @@ def _rec(**kw):
 
 def test_default_policy_is_fail_closed_vote():
     assert DEFAULT_POLICY == "fail_closed_vote"
-    assert ServiceSettings(gate_scope="non_whitelisted", llm_method="CLAUDE").extraction_failure_policy == DEFAULT_POLICY
+    assert ServiceSettings(llm_method="CLAUDE").extraction_failure_policy == DEFAULT_POLICY
 
 
 def test_response_has_23_keys_and_carries_calibrated_values():
     out = contract.translate(_rec(), "fail_closed_vote")
-    assert len(contract.RESPONSE_KEYS) == 23 and tuple(out) == contract.RESPONSE_KEYS
+    # 23 keys in the benchmark's order, then the two combination-rule keys (D2_1i-23)
+    assert len(contract.RESPONSE_KEYS) == 25 and tuple(out) == contract.RESPONSE_KEYS
+    assert contract.RESPONSE_KEYS[-2:] == ("fired_rule", "user_message")
     assert out["calibrated_score"] == 0.81 and out["calibrated_shadow_score"] is None
     assert out["calibrated_vote_agree"] is True and out["calibrated_risk_band"] == "high"
     assert out["calibration_label"] == CAL["calibration_label"]
@@ -73,7 +75,10 @@ def test_response_keys_match_the_design2_1_benchmark_service():
     for node in ast.parse(other.read_text(encoding="utf-8")).body:
         if isinstance(node, ast.Assign) and getattr(node.targets[0], "id", None) in ("RESPONSE_KEYS", "VOTE_FIELDS"):
             name = node.targets[0].id
-            assert tuple(ast.literal_eval(node.value)) == getattr(contract, name), name
+            # The benchmark's 23 keys are this response's first 23; the combination-rule keys
+            # are appended after them (D2_1i-23).
+            ours = contract.BENCHMARK_RESPONSE_KEYS if name == "RESPONSE_KEYS" else getattr(contract, name)
+            assert tuple(ast.literal_eval(node.value)) == ours, name
 
 
 def test_not_checked_response_carries_only_the_calibration_version():
@@ -127,7 +132,7 @@ def test_other_policies_unchanged():
 # ── through the app ──────────────────────────────────────────────────────────
 
 def _settings(tmp_path, **kw) -> ServiceSettings:
-    return ServiceSettings(gate_scope="non_whitelisted", llm_method=None, null_extraction=True,
+    return ServiceSettings(llm_method=None, null_extraction=True,
                            api_key_env=KEY_ENV, log_dir=str(tmp_path / "logs"), full_trace_log=True, **kw)
 
 

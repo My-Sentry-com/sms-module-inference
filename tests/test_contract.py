@@ -10,17 +10,27 @@ from design2_1 import placeholders as d1ph
 from service import contract
 from service import placeholders as ph
 
-ARMS_OFF = {"OVR1_url_hard_override": False, "OVR2_entity_domain_mismatch": False,
+# OVR1 is no longer a gate arm: the URL's code comes from the combination table's URL class (D2_1i-23).
+ARMS_OFF = {"OVR2_entity_domain_mismatch": False,
             "OVR3_body_contact_denylist": False, "OVR4_senderid": False,
             "OVR4a_brand_domain_mismatch": False, "OVR4b_sender_brand_multiplicity": False,
             "OVR4c_sender_denylist_hit": False, "OVR4_suppressed_by_placeholder": False}
 
 
-def make_record(*, fired=False, arms=None, url_verdict="NO_URL", extraction_error=None,
-                codes=("NO_URL", "SOLICITATION_LANGUAGE"), verdict=None, r3=0.0):
+_URL_VERDICT_OF_CLASS = {"NO_URL": "NO_URL", "UNRESOLVED": "NO_URL", "CLEARED": "CLEARED",
+                         "UNRECOGNIZED": "SUSPICIOUS", "BLACKLISTED_LEARNED": "BLACKLISTED",
+                         "BLACKLISTED": "BLACKLISTED"}
+
+
+def make_record(*, fired=False, arms=None, url_class="NO_URL", extraction_error=None,
+                codes=("NO_URL", "SOLICITATION_LANGUAGE"), verdict=None, r3=0.0,
+                fired_rule=None, user_message=None):
     arms = {**ARMS_OFF, **(arms or {})}
+    url_verdict = _URL_VERDICT_OF_CLASS[url_class]
     return {
         "event_id": "e", "checked_at": "t", "decision_path": "deterministic_override" if fired else "ensemble_vote",
+        "fired_rule": fired_rule or ("G_OVERRIDE_GATE" if fired else "R3B_NO_URL"),
+        "rule_evidence": {"url_class": url_class}, "user_message": user_message,
         "verdict": verdict or ("fraud" if fired else "benign"),
         "score": None if fired else 0.42, "shadow_score": 0.42 if fired else None,
         "confidence": 1.0, "risk_band": "medium", "reason_codes": list(codes),
@@ -39,24 +49,29 @@ NOT_CHECKED = {"event_id": "e", "checked_at": "t", "decision_path": "not_checked
                "blocklist_version": "b", "timing_ns": {"total": 1000}}
 
 
-@pytest.mark.parametrize("arms,url_verdict,expected", [
-    ({"OVR1_url_hard_override": True}, "BLACKLISTED", "URL_BLACKLISTED"),
-    ({"OVR1_url_hard_override": True}, "SUSPICIOUS", "URL_DOMAIN_UNRECOGNIZED"),
+@pytest.mark.parametrize("arms,url_class,expected", [
+    ({}, "BLACKLISTED", "URL_BLACKLISTED"),
+    ({}, "BLACKLISTED_LEARNED", "URL_BLACKLISTED_LEARNED"),          # D2_1i-26
+    ({}, "UNRECOGNIZED", "URL_DOMAIN_UNRECOGNIZED"),
+    ({}, "UNRESOLVED", "URL_UNRESOLVED"),                            # D2_1i-25
     ({"OVR2_entity_domain_mismatch": True}, "CLEARED", "ENTITY_DOMAIN_MISMATCH"),
     ({"OVR3_body_contact_denylist": True}, "NO_URL", "BODY_CONTACT_DENYLISTED"),
     ({"OVR4_senderid": True, "OVR4c_sender_denylist_hit": True}, "NO_URL", "SENDER_DENYLISTED"),
     ({"OVR4_senderid": True, "OVR4a_brand_domain_mismatch": True}, "NO_URL", "SENDER_BRAND_MISMATCH"),
     ({"OVR4_senderid": True, "OVR4b_sender_brand_multiplicity": True}, "NO_URL", "SENDER_BRAND_MULTIPLICITY"),
-    # Precedence (D-19): the fail-closed URL arm is weakest.
-    ({"OVR1_url_hard_override": True, "OVR4_senderid": True, "OVR4c_sender_denylist_hit": True},
-     "SUSPICIOUS", "SENDER_DENYLISTED"),
-    ({"OVR1_url_hard_override": True, "OVR2_entity_domain_mismatch": True}, "BLACKLISTED", "URL_BLACKLISTED"),
+    # Precedence (D-19): the fail-closed URL rule is weakest; a curated blacklist hit is strongest,
+    # a learned one now ranks below every gate arm (D2_1i-26).
+    ({"OVR4_senderid": True, "OVR4c_sender_denylist_hit": True}, "UNRECOGNIZED", "SENDER_DENYLISTED"),
+    ({"OVR4_senderid": True, "OVR4c_sender_denylist_hit": True}, "BLACKLISTED_LEARNED", "SENDER_DENYLISTED"),
+    ({"OVR4_senderid": True, "OVR4c_sender_denylist_hit": True}, "BLACKLISTED", "URL_BLACKLISTED"),
+    ({"OVR2_entity_domain_mismatch": True}, "BLACKLISTED", "URL_BLACKLISTED"),
+    ({"OVR2_entity_domain_mismatch": True}, "UNRESOLVED", "ENTITY_DOMAIN_MISMATCH"),
     # Placeholder suppression: a sender arm reads True but OVR#4 did not fire, so it must not be named.
     ({"OVR2_entity_domain_mismatch": True, "OVR4c_sender_denylist_hit": True,
       "OVR4_suppressed_by_placeholder": True}, "CLEARED", "ENTITY_DOMAIN_MISMATCH"),
 ])
-def test_override_code_comes_from_arms_that_fired(arms, url_verdict, expected):
-    rec = make_record(fired=True, arms=arms, url_verdict=url_verdict,
+def test_override_code_comes_from_arms_that_fired(arms, url_class, expected):
+    rec = make_record(fired=True, arms=arms, url_class=url_class,
                       codes=("SENDER_DENYLISTED", "ENTITY_DOMAIN_MISMATCH"))
     assert contract.override_code(rec) == expected
     assert contract.translate(rec, "degraded")["override_fired"] == expected

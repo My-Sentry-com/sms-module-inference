@@ -23,7 +23,7 @@ METRIC_ROWS = (("accuracy", "Accuracy"), ("balanced_accuracy", "Balanced accurac
                ("recall", "Recall (sensitivity)"), ("specificity", "Specificity"), ("f1", "F1"),
                ("npv", "Negative predictive value"), ("false_positive_rate", "False-positive rate"),
                ("false_negative_rate", "False-negative rate"), ("mcc", "Matthews correlation"))
-PREDICTION_COLUMNS = ("event_id", "label_raw", "label", "status", "verdict", "decision_path", "coverage",
+PREDICTION_COLUMNS = ("event_id", "label_raw", "label", "status", "verdict", "decision_path", "fired_rule", "coverage",
                       "score", "shadow_score", "calibrated_score", "calibrated_shadow_score", "risk_band",
                       "override_fired", "reason_codes", "primary_reason", "outcome", "client_ms",
                       "server_internal_ms", "error")
@@ -169,12 +169,15 @@ def render_markdown(metrics: dict) -> str:
 
     r = metrics["reasons"]
     out += ["## Reasons", ""] + _table(["Breakdown", "Counts"], [
-        ["Decision path", _counts(r["decision_path"])], ["Coverage", _counts(r["coverage"])],
+        ["Decision path", _counts(r["decision_path"])],
+        ["Combination rule that decided", _counts(r["fired_rule"])], ["Coverage", _counts(r["coverage"])],
         ["Override fired", _counts(r["override_fired"])], ["Risk band (placeholder)", _counts(r["risk_band"])],
         ["Calibrated risk band (placeholder)", _counts(r["calibrated_risk_band"])],
         ["Reason codes", _counts(r["reason_codes"])],
         ["Primary reason of false positives", _counts(r["false_positive_primary_reasons"])],
-        ["Primary reason of false negatives", _counts(r["false_negative_primary_reasons"])]])
+        ["Primary reason of false negatives", _counts(r["false_negative_primary_reasons"])],
+        ["Combination rule behind false positives", _counts(r["false_positive_fired_rules"])],
+        ["Combination rule behind false negatives", _counts(r["false_negative_fired_rules"])]])
 
     e = metrics["errors"]
     out += ["## Errors", ""] + _table(["List", "Event ids"], [

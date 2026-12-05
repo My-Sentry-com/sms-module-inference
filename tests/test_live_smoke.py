@@ -9,7 +9,7 @@ so the calibrated fields are filled.
 
 The 5 messages are built in (helpers.LIVE_MESSAGES): made up, so the test needs no corpus file and
 sends no training data (D2_1i-14). One is decided by the URL override, the others normally reach the
-vote. It checks the plumbing with live extraction — key, model id, response parsing, the 23-key
+vote. It checks the plumbing with live extraction — key, model id, response parsing, the 25-key
 response, calibrated fields — not accuracy: it never asserts a verdict. To check a new dataset before
 a full run, send its first rows instead: python -m inference.batch --dataset … --max-messages 5.
 """
@@ -46,7 +46,7 @@ def test_live_five_messages(tmp_path):
     assert metrics["performance"]["per_stage_ms"]["extraction"]["mean"] > 100     # a real vendor round-trip
     assert metrics["provenance"]["service"]["extractor"]["model"] == "claude-opus-4-6"
 
-    # D2_1i-07: every live answer has the 23-key response, in order
+    # D2_1i-07, D2_1i-23: every live answer has the 25-key response, in order
     bodies = {r["event_id"]: r["response"] for r in read_results(run.results_path) if r.get("status") == 200}
     assert len(bodies) == n and all(tuple(b) == RESPONSE_KEYS for b in bodies.values())
 

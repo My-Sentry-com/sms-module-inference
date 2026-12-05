@@ -17,10 +17,11 @@ def _sid(**kw):
     return base
 
 
-# (url_hard_override, entity_domain_mismatch, sid kwargs) -> expected cell-67 override_reason
+# (url_hard_override, entity_domain_mismatch, sid kwargs) -> expected cell-67 override_reason.
+# OVR#1 is no longer a gate arm (D2_1i-23): url_hard_override=True must change nothing here.
 CASES = [
     ((False, False, {}), []),
-    ((True, False, {}), ["url_hard_override"]),
+    ((True, False, {}), []),
     ((False, True, {}), ["entity_domain_mismatch"]),
     ((False, False, {"ovr_contact_denylist": True}), ["ovr_contact_denylist"]),
     ((False, False, {"senderid_r3_score": 1.0, "denylist_hit": True}), ["ovr_senderid_denylist_hit"]),
@@ -32,7 +33,7 @@ CASES = [
     ((False, False, {"senderid_r3_score": 0.0, "denylist_hit": True,
                      "is_known_placeholder_artifact": True}), []),
     ((True, True, {"ovr_contact_denylist": True, "senderid_r3_score": 1.0, "denylist_hit": True}),
-     ["url_hard_override", "entity_domain_mismatch", "ovr_contact_denylist", "ovr_senderid_denylist_hit"]),
+     ["entity_domain_mismatch", "ovr_contact_denylist", "ovr_senderid_denylist_hit"]),
 ]
 
 
@@ -43,6 +44,7 @@ def test_gate_matches_cell67(args, expected):
     assert g.fired == bool(expected)
     assert g.override_reason == expected
     assert g.decision_path == ("deterministic_override" if expected else "ensemble_vote")
+    assert "OVR1_url_hard_override" not in g.arms
 
 
 def test_placeholder_suppression_is_attributed_not_decided():
@@ -51,11 +53,18 @@ def test_placeholder_suppression_is_attributed_not_decided():
 
 
 def test_url_codes():
-    assert reasons.url_codes({"url_hard_override": True, "url_verdict": "BLACKLISTED"}) == ["URL_BLACKLISTED"]
-    assert reasons.url_codes({"url_hard_override": True, "url_verdict": "SUSPICIOUS"}) == ["URL_DOMAIN_UNRECOGNIZED"]
-    assert reasons.url_codes({"url_hard_override": False, "url_verdict": "SUSPICIOUS"}) == []
+    """One code per combination-table URL class; url_hard_override is not read (D2_1i-23, D2_1i-24)."""
+    bl = {"url_verdict": "BLACKLISTED", "url_trace": {"origin_at_hit": "seed"}}
+    assert reasons.url_codes(bl) == ["URL_BLACKLISTED"]
+    learned = {"url_verdict": "BLACKLISTED", "url_trace": {"origin_at_hit": "live_traffic"}}
+    assert reasons.url_codes(learned) == ["URL_BLACKLISTED_LEARNED"]                      # D2_1i-26
+    for hard in (True, False):
+        assert reasons.url_codes({"url_hard_override": hard, "url_verdict": "SUSPICIOUS"}) == \
+            ["URL_DOMAIN_UNRECOGNIZED"]
     assert reasons.url_codes({"url_verdict": "CLEARED"}) == ["URL_DOMAIN_WHITELISTED"]
     assert reasons.url_codes({"url_verdict": "NO_URL"}) == ["NO_URL"]
+    unresolved = {"url_verdict": "NO_URL", "url_trace": {"extracted_url": "http://%%%", "owner_domain": None}}
+    assert reasons.url_codes(unresolved) == ["URL_UNRESOLVED"]                            # D2_1i-25
 
 
 def test_vote_codes_cumulative_to_half():
@@ -70,10 +79,10 @@ def test_vote_codes_cumulative_to_half():
 
 
 def test_override_precedence_order():
-    url = {"url_hard_override": True, "url_verdict": "SUSPICIOUS"}
+    url = {"url_verdict": "SUSPICIOUS"}
     sid = {"senderid_reason_codes": ["SENDER_DENYLISTED"]}
     codes = reasons.assemble(url, sid, {"keywordrule": 0.0}, extraction_ok=True)
-    assert codes[:2] == ["SENDER_DENYLISTED", "URL_DOMAIN_UNRECOGNIZED"]   # fail-closed arm last
+    assert codes[:2] == ["SENDER_DENYLISTED", "URL_DOMAIN_UNRECOGNIZED"]   # fail-closed rule last
 
 
 def test_explanation_never_claims_a_threshold():
@@ -123,19 +132,19 @@ def test_null_mode_is_labelled(classifier):
 def test_config_requires_explicit_values():
     with pytest.raises(TypeError):
         RuntimeConfig()                                           # type: ignore[call-arg]
-    with pytest.raises(ValueError):
-        RuntimeConfig(gate_scope="", llm_method="API")
-    with pytest.raises(ValueError):
-        RuntimeConfig(gate_scope="non_whitelisted", llm_method=None)
-    with pytest.raises(ValueError):
-        RuntimeConfig(gate_scope="non_whitelisted", llm_method="NULL")   # null is a flag, not a method
     with pytest.raises(TypeError):
-        RuntimeConfig(gate_scope="non_whitelisted", llm_method=None, null_extraction="yes")
-    cfg = RuntimeConfig(gate_scope="non_whitelisted", llm_method=None, null_extraction=True)
+        RuntimeConfig(gate_scope="non_whitelisted", llm_method="API")   # retired (D2_1i-24)
+    with pytest.raises(ValueError):
+        RuntimeConfig(llm_method=None)
+    with pytest.raises(ValueError):
+        RuntimeConfig(llm_method="NULL")   # null is a flag, not a method
+    with pytest.raises(TypeError):
+        RuntimeConfig(llm_method=None, null_extraction="yes")
+    cfg = RuntimeConfig(llm_method=None, null_extraction=True)
     assert cfg.effective_llm_method == "NULL"
 
 
 def test_manifest_never_contains_key_values(monkeypatch):
     monkeypatch.setenv("LLM_API_KEY", "sk-should-never-appear")
-    cfg = RuntimeConfig(gate_scope="non_whitelisted", llm_method="API")
+    cfg = RuntimeConfig(llm_method="API")
     assert "sk-should-never-appear" not in repr(cfg.to_manifest())

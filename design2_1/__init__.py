@@ -14,7 +14,7 @@ Entry points (the service uses these; the inference pipeline never imports them)
     from design2_1.config import RuntimeConfig
     from design2_1.classifier import Classifier
 
-    clf = Classifier.load(RuntimeConfig(gate_scope="non_whitelisted", llm_method="CLAUDE",
+    clf = Classifier.load(RuntimeConfig(llm_method="CLAUDE",
                                         bundle_path=..., require_calibrators=True,
                                         require_extractor_match=True),
                           blacklist_lock=threading.Lock())

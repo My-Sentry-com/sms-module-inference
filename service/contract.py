@@ -62,6 +62,7 @@ import time
 from datetime import datetime, timezone
 from typing import Any, Mapping, Optional
 
+from design2_1 import combination as comb
 from design2_1 import explanation as expl
 from design2_1 import gate as gate_mod
 from design2_1 import placeholders as d1ph
@@ -69,14 +70,19 @@ from design2_1 import reasons
 
 from . import placeholders as ph
 
-# D2_1i-07: 23 keys, the order of the design 2_1 benchmark service (change B).
-RESPONSE_KEYS = (
+# D2_1i-07: 23 keys, the order of the design 2_1 benchmark service (change B), then the two
+# combination-rule keys (D2_1i-23), appended so the first 23 keep the benchmark's order:
+#     fired_rule     the combination rule that decided (design2_1/combination.py rule ids)
+#     user_message   the user-facing sentence about the link, or null (PROVISIONAL wording)
+BENCHMARK_RESPONSE_KEYS = (
     "event_id", "decision_path", "coverage", "verdict", "score", "shadow_score",
     "calibrated_score", "calibrated_shadow_score", "calibration_label", "calibrated_vote_agree",
     "confidence", "risk_band", "calibrated_risk_band", "reason_codes", "reason_text",
     "primary_domain", "sender_verdict", "override_fired", "model_version", "calibration_version",
     "blocklist_version", "checked_at", "server_internal_ms",
 )
+COMBINATION_RESPONSE_KEYS = ("fired_rule", "user_message")
+RESPONSE_KEYS = BENCHMARK_RESPONSE_KEYS + COMBINATION_RESPONSE_KEYS
 
 # The six calibrated fields (all null when the bundle has no calibrators).
 CALIBRATED_KEYS = ("calibrated_score", "calibrated_shadow_score", "calibration_label",
@@ -98,8 +104,8 @@ DECISION_PATHS = (gate_mod.DETERMINISTIC_OVERRIDE, gate_mod.ENSEMBLE_VOTE,
 # Codes that describe the vote (D-19, D-20). Removed when the vote is not reported.
 VOTE_CODES = frozenset(reasons.RULE_TO_VOTE_CODE.values()) | {reasons.NO_INDICATORS}
 
-# Gate arm -> D-19 override code. OVR1's code depends on the URL verdict that forced it.
-_OVR1_CODES = {"BLACKLISTED": reasons.URL_BLACKLISTED, "SUSPICIOUS": reasons.URL_DOMAIN_UNRECOGNIZED}
+# Gate arm -> D-19 override code. The URL's code comes from the combination table's URL class
+# (D2_1i-23): OVR1 is no longer a gate arm.
 _ARM_CODES = {
     "OVR2_entity_domain_mismatch": reasons.ENTITY_DOMAIN_MISMATCH,
     "OVR3_body_contact_denylist": reasons.BODY_CONTACT_DENYLISTED,
@@ -126,15 +132,12 @@ def coverage(record: Mapping[str, Any]) -> str:
 
 
 def fired_override_codes(record: Mapping[str, Any]) -> list[str]:
-    """Reason codes of the arms that fired, in D-19 precedence order."""
+    """Reason codes of the gate arms and the URL rule that fired, in D-19 precedence order."""
     arms = record.get("override_arms") or {}
     codes: set[str] = set()
-    if arms.get("OVR1_url_hard_override"):
-        code = _OVR1_CODES.get(record.get("url_verdict"))
-        if code is None:
-            raise ValueError(f"OVR1 fired with url_verdict {record.get('url_verdict')!r}, "
-                             f"which has no override code")
-        codes.add(code)
+    url_cls = (record.get("rule_evidence") or {}).get("url_class")
+    if url_cls in comb.URL_FLAGGING:
+        codes.add(reasons.URL_CLASS_CODES[url_cls])
     for arm, code in _ARM_CODES.items():
         if arms.get(arm):
             codes.add(code)
@@ -217,6 +220,8 @@ def translate(record: Mapping[str, Any], policy: str) -> dict:
         "blocklist_version": record.get("blocklist_version"),
         "checked_at": record.get("checked_at"),
         "server_internal_ms": _ms(timing.get("total")),
+        "fired_rule": record.get("fired_rule"),
+        "user_message": record.get("user_message"),
     }
     if record.get("decision_path") == gate_mod.NOT_CHECKED:
         return base
@@ -235,7 +240,7 @@ def translate(record: Mapping[str, Any], policy: str) -> dict:
                                          codes=sentence_codes, fraud_votes=None,
                                          combined_score=None, url_trace=url_trace) + ph.TAIL_VOTE_NOT_REPORTED
     else:
-        base.update(decision_path=DETERMINISTIC_ONLY, verdict=None,
+        base.update(decision_path=DETERMINISTIC_ONLY, verdict=None, user_message=None,
                     reason_text=ph.SENTENCE_DETERMINISTIC_ONLY)
     return base
 

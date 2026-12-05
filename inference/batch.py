@@ -30,7 +30,7 @@ except NameError:
     pass
 
 from inference.settings import PipelineSettings  # noqa: E402
-from inference.options import FILE_TYPES, GATE_SCOPES, POLICIES, describe  # noqa: E402
+from inference.options import FILE_TYPES, POLICIES, describe  # noqa: E402
 from inference.pipeline import SpendNotConfirmed, run_batch_pipeline  # noqa: E402
 
 
@@ -60,8 +60,6 @@ def build_parser() -> argparse.ArgumentParser:
     g.add_argument("--concurrency", type=int); g.add_argument("--request-timeout-s", type=float)
     g.add_argument("--policy", dest="extraction_failure_policy", choices=list(POLICIES),
                    help="inference/options.py POLICIES explains each (default fail_closed_vote)")
-    g.add_argument("--gate-scope", choices=list(GATE_SCOPES),
-                   help="inference/options.py GATE_SCOPES explains each (default non_whitelisted)")
     g.add_argument("--claude-model"); g.add_argument("--confirm-spend", action="store_true")
     g.add_argument("--null-extraction", action="store_true", help="tests only: no extractor calls")
     g.add_argument("--resume", type=Path, help="an existing run folder: send only unanswered rows")
@@ -78,7 +76,7 @@ def settings_from_args(a: argparse.Namespace) -> PipelineSettings:
               "modules_dir": "modules_dir", "output_root": "output_root", "env_file": "env_file",
               "concurrency": "concurrency", "request_timeout_s": "request_timeout_s",
               "extraction_failure_policy": "extraction_failure_policy", "claude_model": "claude_model",
-              "gate_scope": "gate_scope", "txt_sender": "txt_sender", "txt_country": "txt_country"}
+              "txt_sender": "txt_sender", "txt_country": "txt_country"}
     for arg, field_name in simple.items():
         value = getattr(a, arg, None)
         if value is not None:

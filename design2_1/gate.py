@@ -1,15 +1,19 @@
 """
-Override gate (§5, §B.7) — the logic of notebook cell 67.
+Override gate (§5, §B.7) — the logic of notebook cell 67, without OVR#1.
 
-    OVR#1  url_hard_override       branch on the FLAG, not url_verdict_code
     OVR#2  entity_domain_mismatch
     OVR#3  ovr_contact_denylist
     OVR#4  senderid_r3_score > 0   THE DECIDING VALUE; arms 4a/4b/4c are counters
 
-No arm reads an LLM-derived field. When any arm fires the verdict is fraud,
-`score` is null (the voters did not decide) and the ensemble's value is kept
-as `shadow_score` (D-16). `override_reason` reproduces cell 67's strings so
-records stay comparable with output_1b.
+OVR#1 (`url_hard_override`) is no longer an arm: the URL rows of the
+combination table (combination.py, D2_1i-23) decide what a link does, and
+`gate_scope`, which set how far OVR#1 reached, is retired (D2_1i-24). The
+gate is checked before the table and, when it fires, decides on its own.
+
+No arm reads an LLM-derived field. When the gate or a flagging table row
+decides, the verdict is fraud, `score` is null (the voters did not decide)
+and the ensemble's value is kept as `shadow_score` (D-16). `override_reason`
+reproduces cell 67's strings so records stay comparable with output_1b.
 """
 
 from __future__ import annotations
@@ -39,13 +43,11 @@ class GateResult:
 
 def evaluate(url_result: Mapping[str, Any], sid_result: Mapping[str, Any]) -> GateResult:
     sid_arms = senderid_verdict.overrides_fired(sid_result)
-    ovr1 = bool(url_result.get("url_hard_override", False))
     ovr2 = bool(url_result.get("entity_domain_mismatch", False))
     ovr3 = bool(sid_result.get("ovr_contact_denylist", False))
     ovr4 = float(sid_result.get("senderid_r3_score", 0.0) or 0.0) > 0.0
 
     arms = {
-        "OVR1_url_hard_override": ovr1,
         "OVR2_entity_domain_mismatch": ovr2,
         "OVR3_body_contact_denylist": ovr3,
         "OVR4_senderid": ovr4,
@@ -54,12 +56,10 @@ def evaluate(url_result: Mapping[str, Any], sid_result: Mapping[str, Any]) -> Ga
         "OVR4c_sender_denylist_hit": sid_arms["OVR4c_sender_denylist_hit"],
         "OVR4_suppressed_by_placeholder": sid_arms["OVR4_suppressed_by_placeholder"],
     }
-    fired = ovr1 or ovr2 or ovr3 or ovr4
+    fired = ovr2 or ovr3 or ovr4
 
     reasons: list[str] = []
     if fired:
-        if ovr1:
-            reasons.append("url_hard_override")
         if ovr2:
             reasons.append("entity_domain_mismatch")
         if ovr3:

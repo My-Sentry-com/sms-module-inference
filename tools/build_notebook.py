@@ -191,7 +191,7 @@ S2_MD = r"""
 >
 > Every name here matches a `PipelineSettings` field (Section 4) in lower case. `inference/settings.py` documents each one.
 >
-> **Settings with a fixed list of values** (`GATE_SCOPE`, `LLM_METHOD`, `EXTRACTION_FAILURE_POLICY`, the dataset file type, `SINGLE_SOURCE`) list **every** accepted value in their comment below. The same lists, with the same meanings, are in `inference/options.py` (Section 4), which Stage 1 validates against; a value not listed is refused with the full list. `tests/test_options.py` fails if this cell stops naming any accepted value (D2_1i-21). Every `True`/`False` setting says what each value does.
+> **Settings with a fixed list of values** (`LLM_METHOD`, `EXTRACTION_FAILURE_POLICY`, the dataset file type, `SINGLE_SOURCE`) list **every** accepted value in their comment below. The same lists, with the same meanings, are in `inference/options.py` (Section 4), which Stage 1 validates against; a value not listed is refused with the full list. `tests/test_options.py` fails if this cell stops naming any accepted value (D2_1i-21). Every `True`/`False` setting says what each value does.
 """
 S2_CODE = r'''
 # =============================================================================
@@ -259,20 +259,15 @@ LLM_METHOD        = "CLAUDE"
 CLAUDE_MODEL      = "claude-opus-4-6"
 EXTRACTOR_KEY_ENV = "ANTHROPIC_API_KEY"
 
-# GATE_SCOPE — how far URL Hard Override #1 reaches (the v3 notebook's BLACKLIST_GATE_SCOPE).
-#   "non_whitelisted"   Fail-closed: ANY URL domain not on the whitelist forces a fraud verdict.
-#                       This is what the v3 training notebook runs, so the bundle's figures assume it.
-#   "blacklisted_only"  Only a blacklisted domain forces the verdict; an unknown domain reaches the
-#                       voters as a weighted signal instead. url_verdict's own default; pre-v3 behaviour.
-# Both values are accepted. Keep "non_whitelisted" unless the bundle was trained with the other one,
-# because a different gate makes the run's metrics incomparable with the training notebook's.
-GATE_SCOPE        = "non_whitelisted"
+# (GATE_SCOPE was retired, D2_1i-24: the combination table decides what every kind of link does.
+#  See docs/design2_1_inference_combination_rules.md. Its old "non_whitelisted" behaviour is what
+#  the table does.)
 
 # NULL_EXTRACTION — switches the Claude extractor OFF. For tests of the plumbing only.
 #   False (always, for a real run)  every message is sent to Claude for its feature extraction.
 #   True   no Claude call is made and no API key is needed. Every message gets the extractor's
 #          FAILURE result (error "NULL_EXTRACTION_MODE"), so the three voters score 0.0 and only
-#          the hard overrides (URL, SenderID, blacklist) can produce a verdict. Under the
+#          the link rules and the hard overrides (SenderID, blacklist) can produce a verdict. Under the
 #          fail_closed_vote policy (Block G) a message with no override then gets a 503.
 #          The metrics from such a run describe nothing about the model.
 NULL_EXTRACTION   = False
@@ -393,7 +388,7 @@ S4_MD = r"""
 **What happens.** The Section 2 constants become one `PipelineSettings` object:
 - every path is made absolute;
 - every default is filled in (`URL_VERDICT_DIR` → `DATA_DIR`, and so on);
-- everything is validated: the shared folders and files exist, `CONCURRENCY ≥ 1`, and every setting with a fixed list of values (`GATE_SCOPE`, `LLM_METHOD`, `EXTRACTION_FAILURE_POLICY`, the dataset file type) holds one of them. A refused value is reported with **every** accepted value and its meaning, taken from `inference/options.py` (D2_1i-21).
+- everything is validated: the shared folders and files exist, `CONCURRENCY ≥ 1`, and every setting with a fixed list of values (`LLM_METHOD`, `EXTRACTION_FAILURE_POLICY`, the dataset file type) holds one of them. A refused value is reported with **every** accepted value and its meaning, taken from `inference/options.py` (D2_1i-21).
 
 `prepare_settings` then makes the extractor key available. If `ANTHROPIC_API_KEY` is not already in the environment, that one variable, and only that one, is copied from `ENV_FILE`. The value is never printed.
 
@@ -408,7 +403,7 @@ SETTINGS = PipelineSettings(
     env_file=ENV_FILE, bundle_path=BUNDLE_PATH, bundle_search_root=BUNDLE_SEARCH_ROOT, bundle_glob=BUNDLE_GLOB,
     bundle_dataset_prefix=BUNDLE_DATASET_PREFIX, bundle_run_stamp=BUNDLE_RUN_STAMP,
     require_calibrators=REQUIRE_CALIBRATORS, require_extractor_match=REQUIRE_EXTRACTOR_MATCH,
-    llm_method=LLM_METHOD, claude_model=CLAUDE_MODEL, extractor_key_env=EXTRACTOR_KEY_ENV, gate_scope=GATE_SCOPE,
+    llm_method=LLM_METHOD, claude_model=CLAUDE_MODEL, extractor_key_env=EXTRACTOR_KEY_ENV,
     null_extraction=NULL_EXTRACTION,
     dataset_path=DATASET_PATH, sender_column=SENDER_COLUMN, message_column=MESSAGE_COLUMN,
     country_column=COUNTRY_COLUMN, id_column=ID_COLUMN, label_column=LABEL_COLUMN,
@@ -516,7 +511,7 @@ S9_MD = r"""
 2. **Service start.** The service is launched as `python -m service --settings-json …` from this folder:
    - a **random API key** for this start, in the subprocess environment only;
    - loopback `127.0.0.1` on a free port, **one worker**, policy `fail_closed_vote`;
-   - full 43-key records in its log, and the blacklist dump at shutdown.
+   - full 45-key records in its log, and the blacklist dump at shutdown.
 
    The service binds at once and loads in the background. It writes a **ready** event (load timings per file, memory, `model_version`, `calibration_version`) once the bundle and its calibrators have passed every check. If the load fails, for example because the calibrators were fitted with another extractor, the service exits and this cell prints its error.
 
@@ -547,7 +542,7 @@ S10_MD = r"""
 5. GO, OW and DT, the 2-of-3 majority and the calibrated values;
 6. the override gate, reason codes and explanation.
 
-The result is then translated to the **23-key response**.
+The result is then translated to the **25-key response**.
 
 **Every answer is appended to `results.jsonl` the moment it arrives**, so an interruption loses at most the in-flight requests, and a resume sends only what is missing. If anything goes wrong here, the service is stopped before the error is re-raised: a leftover service would hold memory and could keep spending.
 """
@@ -648,7 +643,7 @@ Notebook-only views of the run above. They read `METRICS` and `PREDICTIONS` and 
 - **Predictions table**, filterable: for example, all false negatives.
 - **Confusion matrices** for the final verdict and the vote alone.
 - **Reliability** of the calibrated probability.
-- **Drill-down:** the response and the full 43-key record for any `event_id`.
+- **Drill-down:** the response and the full 45-key record for any `event_id`.
 """
 S14_TABLES = r'''
 # ── Predictions as a table (filter it as you like) ───────────────────────────
@@ -680,7 +675,7 @@ if RUN_BATCH and RUN is not None:
 S14_DRILL = r'''
 # ── Drill-down: everything known about one message ───────────────────────────
 def drill_down(event_id: str) -> None:
-    """The client result (23-key response) and the service's full 43-key record for one event_id."""
+    """The client result (25-key response) and the service's full 45-key record for one event_id."""
     import json as _json
     _latest, _records, _ = collect(RUN)
     print("── client result ──")
@@ -746,6 +741,12 @@ CHANGELOG = r"""
 - **Every fixed list of values is documented and enforced** (D2_1i-21): `inference/options.py` (Section 4) and the Section 2 comments; `tests/test_options.py` keeps them complete. `LLM_METHOD` is restricted to `"CLAUDE"` in this pipeline.
 - **File inputs** (D2_1i-22): a batch reads a `.csv`, `.json` or `.txt` file (Section 7). A single message can be typed or read from one of those files (`SINGLE_SOURCE = "file"`), which must hold exactly one message.
 - **Comments clarified:** `GATE_SCOPE` lists both values, `NULL_EXTRACTION` says what it switches off, and Block H says what it is for. Every `True`/`False` setting explains both values.
+
+### 2026-12-05 — combination rules; GATE_SCOPE retired
+
+- **The verdict now comes from one explicit table** of text verdict × link class (`design2_1/combination.py`, D2_1i-23 to D2_1i-27; spec: `docs/design2_1_inference_combination_rules.md`). *Why:* the Notion task "Combination rules (merge text verdict and URL verdict)" asked for the three rules to exist as a rule, not as a side effect of the override gate.
+- **`GATE_SCOPE` removed** from Block D (D2_1i-24). *Why:* the table fixes what an unknown link does, so the setting had nothing left to choose.
+- **The response has 25 keys** (`fired_rule`, `user_message` appended) and the record 45 (`fired_rule`, `rule_evidence`, `user_message` added, `gate_scope` removed). `metrics.json` and `metrics.md` count the rule behind each answer and behind each false positive and negative.
 """
 
 

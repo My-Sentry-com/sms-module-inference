@@ -247,6 +247,7 @@ def evaluate(*, dataset, latest: dict, records: dict, starts: list, provenance: 
     rank_y, rank_s, rank_c = [], [], []
     fp_ids, fn_ids = [], []
     fp_reasons, fn_reasons = Counter(), Counter()
+    fp_rules, fn_rules = Counter(), Counter()          # D2_1i-23: which combination rule decided
     status_counts = Counter()
 
     for payload in dataset.payloads:
@@ -274,14 +275,17 @@ def evaluate(*, dataset, latest: dict, records: dict, starts: list, provenance: 
             if outcome == "FP":
                 fp_ids.append(eid)
                 fp_reasons[str(primary)] += 1
+                fp_rules[str(body.get("fired_rule"))] += 1
             elif outcome == "FN":
                 fn_ids.append(eid)
                 fn_reasons[str(primary)] += 1
+                fn_rules[str(body.get("fired_rule"))] += 1
         predictions.append({
             "event_id": eid, "label_raw": labels[eid]["raw"],
             "label": None if lab is None else ("fraud" if lab == FRAUD else "benign"),
             "status": (res or {}).get("status"), "verdict": body.get("verdict"),
-            "decision_path": body.get("decision_path"), "coverage": body.get("coverage"),
+            "decision_path": body.get("decision_path"), "fired_rule": body.get("fired_rule"),
+            "coverage": body.get("coverage"),
             "score": body.get("score"), "shadow_score": body.get("shadow_score"),
             "calibrated_score": body.get("calibrated_score"),
             "calibrated_shadow_score": body.get("calibrated_shadow_score"),
@@ -371,12 +375,16 @@ def evaluate(*, dataset, latest: dict, records: dict, starts: list, provenance: 
         "override_fired": dict(Counter(str(b.get("override_fired")) for b in answered
                                        if b.get("decision_path") != "not_checked").most_common()),
         "decision_path": dict(Counter(str(b.get("decision_path")) for b in answered).most_common()),
+        "fired_rule": dict(Counter(str(b.get("fired_rule")) for b in answered
+                                   if b.get("decision_path") != "not_checked").most_common()),
         "coverage": dict(Counter(str(b.get("coverage")) for b in answered).most_common()),
         "risk_band": dict(Counter(str(b.get("risk_band")) for b in answered).most_common()),
         "calibrated_risk_band": dict(Counter(str(r.get("calibrated_risk_band")) for r in records.values()
                                              if r.get("decision_path") != "not_checked").most_common()),
         "false_positive_primary_reasons": dict(fp_reasons.most_common()),
         "false_negative_primary_reasons": dict(fn_reasons.most_common()),
+        "false_positive_fired_rules": dict(fp_rules.most_common()),
+        "false_negative_fired_rules": dict(fn_rules.most_common()),
     }
 
     # Errors

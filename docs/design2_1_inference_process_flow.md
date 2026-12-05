@@ -23,7 +23,7 @@ A walkthrough of what happens, in order, from the moment a run starts to the mom
 - that the dataset exists and its file type is `.csv`, `.json` or `.txt` (batch);
 - that the label sets do not overlap;
 - that `CONCURRENCY ≥ 1`;
-- that every setting with a fixed list of values (`GATE_SCOPE`, `LLM_METHOD`, `EXTRACTION_FAILURE_POLICY`) holds a listed value. The lists live in `inference/options.py` (D2_1i-21), and a refused value is reported with every accepted value and its meaning.
+- that every setting with a fixed list of values (`LLM_METHOD`, `EXTRACTION_FAILURE_POLICY`) holds a listed value. (`GATE_SCOPE` was retired by D2_1i-24 and is refused with the reason.) The lists live in `inference/options.py` (D2_1i-21), and a refused value is reported with every accepted value and its meaning.
 
 It reads `ANTHROPIC_API_KEY` from the environment. If the variable is not set, it copies that one variable from `ENV_FILE` (the repo-root `.env`) into the environment. The value is never printed.
 **Output:** one validated settings object, written later to `run_config.json` with secret values left out.
@@ -108,16 +108,17 @@ It reads `ANTHROPIC_API_KEY` from the environment. If the variable is not set, i
    - **live Claude extraction** (up to 3 attempts, with backoff);
    - feature rows;
    - GO, OW and DT, the 2-of-3 majority, `combined_score`, the calibrated values;
-   - the override gate;
+   - the override gate (OVR#2 to OVR#4: entity/domain mismatch, contact denylist, SenderID);
+   - **the combination table** (D2_1i-23 to D2_1i-27): the text verdict (the vote, or `unavailable` when the extraction failed) × the URL class gives the verdict, the rule that decided it (`fired_rule`), its evidence (`rule_evidence`) and the user-facing sentence (`user_message`). Full rule set: [`design2_1_inference_combination_rules.md`](design2_1_inference_combination_rules.md);
    - reason codes;
    - the explanation.
 
-   The result is the 43-key record.
+   The result is the 45-key record.
 3. **Policy `fail_closed_vote`** (D2_1i-06):
    - extraction succeeded → the full response;
-   - extraction failed and an override fired → the verdict with override reasons, vote fields null, coverage `degraded`;
+   - extraction failed and an override fired (the gate, or a flagging link row of the table) → the verdict with override reasons, vote fields null, coverage `degraded`;
    - extraction failed and no override fired → **503 `extraction_unavailable`**.
-4. Translate to the 23-key response, in the design 2_1 benchmark's order (D2_1i-07).
+4. Translate to the 25-key response: the design 2_1 benchmark's 23 keys in its order (D2_1i-07), then `fired_rule` and `user_message` (D2_1i-23).
 5. Write one log line: the content-free fields and the full record (D2_1i-08). Update the Prometheus counters.
 
 **Output:** `results.jsonl` (client side) and the request lines with full records (service side).

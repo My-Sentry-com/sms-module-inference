@@ -51,6 +51,7 @@ from starlette.concurrency import run_in_threadpool
 
 from design2_1 import _paths
 from design2_1 import calibration
+from design2_1 import combination as comb
 from design2_1 import reasons
 from design2_1.classifier import Classifier
 
@@ -90,7 +91,8 @@ class ServiceState:
             "require_extractor_match": self.settings.require_extractor_match,
             "event": "ready", "pid": self.pid, "stub_data": self.settings.stub_data,
             "startup_to_ready_s": self.startup_to_ready_s,
-            "gate_scope": self.settings.gate_scope,                       # D2-13: surfaced
+            # D2_1i-24: replaces D2-13's gate_scope — which combination rules are answering
+            "combination_rules_version": comb.RULE_TABLE_VERSION,
             "extraction_failure_policy": self.settings.extraction_failure_policy,
             "blacklist_lock": self.settings.blacklist_lock,
             "threadpool_size": self.settings.threadpool_size,
@@ -304,6 +306,8 @@ def _account(state: ServiceState, record: Optional[dict], response: dict, status
         for arm, fired in (record.get("override_arms") or {}).items():
             if fired:
                 metrics.OVERRIDE_ARM.labels(arm=arm).inc()
+        if record.get("fired_rule"):
+            metrics.FIRED_RULE.labels(rule=str(record["fired_rule"])).inc()
         metrics.observe_record_timings(record.get("timing_ns") or {})
     line = {"status": status, "pid": state.pid,
             "policy": state.settings.extraction_failure_policy,

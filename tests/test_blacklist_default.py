@@ -12,7 +12,7 @@ from design2_1.config import RuntimeConfig, default_blacklist_path
 
 
 def _cfg(**kw) -> RuntimeConfig:
-    return RuntimeConfig(gate_scope="non_whitelisted", llm_method=None, null_extraction=True, **kw)
+    return RuntimeConfig(llm_method=None, null_extraction=True, **kw)
 
 
 def test_r1_is_the_default_when_present(tmp_path, monkeypatch):

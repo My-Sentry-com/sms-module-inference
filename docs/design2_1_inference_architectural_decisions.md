@@ -1,6 +1,6 @@
 # Design 2_1 — Inference Pipeline: Architectural Decisions
 
-**Status:** specification written 2026-12-03, before the code. Built and tested the same day: 227 tests pass, and a live smoke run of 5 real messages with live Claude extraction succeeded. Amended the same day: decision ids renamed, the 23-key response (D2_1i-07), D2_1i-21 and D2_1i-22 added. Not yet run on a calibrated v3 bundle, because none exists. **Amended 2026-12-03 (relocation):** the folder now stands alone as the repository `BR_SMS_Design2_Inference/`, with the shared files and a calibrated bundle (`hybrid_claude-opus-4-6_02DEC2026`) in its root; the path defaults of D2_1i-01 and D2_1i-04 changed to match (see the notes there). **Amended 2026-12-03 (live test):** the live smoke test uses 5 built-in made-up messages and the calibrated bundle (D2_1i-18); it passed the same day with live `claude-opus-4-6` extraction (5 of 5 answered, no extraction errors). See the change log in `../README.md`.
+**Status:** specification written 2026-12-03, before the code. Built and tested the same day: 227 tests pass, and a live smoke run of 5 real messages with live Claude extraction succeeded. Amended the same day: decision ids renamed, the 23-key response (D2_1i-07), D2_1i-21 and D2_1i-22 added. Not yet run on a calibrated v3 bundle, because none exists. **Amended 2026-12-03 (relocation):** the folder now stands alone as the repository `BR_SMS_Design2_Inference/`, with the shared files and a calibrated bundle (`hybrid_claude-opus-4-6_02DEC2026`) in its root; the path defaults of D2_1i-01 and D2_1i-04 changed to match (see the notes there). **Amended 2026-12-03 (live test):** the live smoke test uses 5 built-in made-up messages and the calibrated bundle (D2_1i-18); it passed the same day with live `claude-opus-4-6` extraction (5 of 5 answered, no extraction errors). See the change log in `../README.md`. **Amended 2026-12-05 (combination rules):** the verdict is decided by one explicit table over the text verdict and the URL class (D2_1i-23 to D2_1i-27, full rule set in [`design2_1_inference_combination_rules.md`](design2_1_inference_combination_rules.md)); `gate_scope` is retired (D2_1i-24); the record has 45 keys and the response 25. D2_1i-06, D2_1i-07, D2_1i-08 and D2_1i-21, and the carried-over D2-13, are amended where they say so.
 **Scope:** an inference pipeline that serves a **calibrated** model bundle from the v3 training notebook through Design 2's HTTP service, classifies one message or a labelled batch, and writes `metrics.json` and a readable `metrics.md`.
 **Audience:** an engineer who did not see the conversation that produced this design.
 
@@ -41,9 +41,9 @@ Design 2_1 is the production-shaped answer to the second question. It:
 
 | Source | Decisions | What they fix |
 |---|---|---|
-| Design 1 | D-01…D-24 (as amended by its change log) | The classification path, stage by stage: URL verdict, SenderID verdict, extraction, feature rows, GO/OW/DT, the 2-of-3 vote, the override gate, reason codes, explanation, the record. Pinned r0 blacklist with an in-memory working copy and no write path (D-09). Checkpointing off (D-11). Shadow scoring: extraction runs even when an override fires (D-16). |
+| Design 1 | D-01…D-24 (as amended by its change log) | The classification path, stage by stage: URL verdict, SenderID verdict, extraction, feature rows, GO/OW/DT, the 2-of-3 vote, the override gate (without OVR#1 since D2_1i-23; the combination table follows it), reason codes, explanation, the record. Pinned r0 blacklist with an in-memory working copy and no write path (D-09). Checkpointing off (D-11). Shadow scoring: extraction runs even when an override fires (D-16). |
 | Design 1_1 | D1_1-02…D1_1-07, D1_1-09, D1_1-10 | Calibrator validation at load (fail closed), `calibration_version`, the 43-key record, the calibrated risk band (placeholder), the headline `score` staying threshold-normalised, the explanation staying unchanged, parity with the v3 notebook, recalibration cadence. |
-| Design 2 | D2-01…D2-06, D2-08, D2-10…D2-17 | One uvicorn worker by default; bind first, load in the background; size limits; the thread pool; the blacklist lock; Prometheus metrics; the heartbeat; `gate_scope` surfaced at `/readyz`; API-key auth; the response contract (extended by D2_1i-07). |
+| Design 2 | D2-01…D2-06, D2-08, D2-10…D2-17 | One uvicorn worker by default; bind first, load in the background; size limits; the thread pool; the blacklist lock; Prometheus metrics; the heartbeat; `gate_scope` surfaced at `/readyz` (D2-13, **amended by D2_1i-24**: `gate_scope` is retired and `/readyz` reports `combination_rules_version` in its place); API-key auth; the response contract (extended by D2_1i-07). |
 | Calibration | C-01…C-08 | How the calibrators were fitted and what the bundle's `calibrators` key holds. |
 
 Design 2's D2-18 (extraction-failure policy) is **extended**, not replaced: D2_1i-06 adds a fourth policy and makes it the default.
@@ -91,6 +91,8 @@ The runtime package `design2_1/` is:
   2. **`require_extractor_match`** (D2_1i-05): at load, the calibrators' recorded extractor must match the configured one.
 
 Everything else is byte-identical to `design1_1/`. A parity test enforces that while `design1_1/` is present next to this folder, and skips itself cleanly when it is not, so independence is kept.
+
+> **Amended 2026-12-05:** the combination rules change `gate.py`, `reasons.py`, `explanation.py`, `placeholders.py` and `classifier.py` and add `combination.py` (D2_1i-23 to D2_1i-27). Retiring `gate_scope` changes `config.py` and `provider.py` (D2_1i-24). `tests/test_runtime_copy.py` allows exactly these.
 
 ### D2_1i-04 — Bundle selection: an explicit path, or a search that must find exactly one match
 
@@ -146,7 +148,11 @@ This is a fourth value of Design 2's `extraction_failure_policy` and the **defau
 
 **Why:** the product owner (2026-12-03): in production, a verdict must come with reasons and scores. Override verdicts already do; vote verdicts on failed extraction do not.
 
+**Amended 2026-12-05 (D2_1i-27).** "Override fired" now means the gate fired **or** a flagging link row of the combination table decided. A failed extraction with a blacklisted, learned, unrecognised or unresolvable link is therefore answered with the verdict, as before; one with a cleared link or none is `R5_TEXT_UNAVAILABLE` and the policy above decides, as before.
+
 ### D2_1i-07 — The response: the design 2_1 contract, 23 keys
+
+> **Amended 2026-12-05 (D2_1i-23):** two keys are appended after the 23 below, `fired_rule` and `user_message`, so the response has **25 keys**. The first 23 keep the benchmark's order, and the benchmark comparison test checks those 23 (`contract.BENCHMARK_RESPONSE_KEYS`). A client written for the benchmark reads this response unchanged, ignoring the two extra keys. Under `deterministic_only`, `user_message` is null.
 
 `RESPONSE_KEYS` is Design 2's 17 fields plus 6 calibrated fields, **23 keys in the same order as the design 2_1 benchmark service** (`../design2_1_depArchitecture/service/contract.py`). There is therefore one "design 2_1" response contract: a client written for either service reads both. `tests/test_policy_and_calibrated_response.py` compares the two lists, and the vote fields, by reading the benchmark's source when that folder is present. It does not import it, so this folder stays independent.
 
@@ -170,6 +176,8 @@ All six are null when the bundle has no calibrators.
 `/readyz` also reports `model_version`, `calibration_version`, the calibration description and the configured extractor, so a client can record exactly what it was talking to.
 
 ### D2_1i-08 — The full 43-key record is logged server-side for every answered request
+
+> **Amended 2026-12-05 (D2_1i-23, D2_1i-24):** the record has **45 keys**: `fired_rule`, `rule_evidence` and `user_message` added, `gate_scope` removed. `rule_evidence` is the evidence behind each decision (combination rules spec §7).
 
 The service runs with Design 2's `full_trace_log` on, which writes the whole runtime record next to the content-free log line. The pipeline reads it after the run:
 - for the metrics the response cannot support: the vote-only view, per-voter metrics, score–vote agreement, per-stage timings, retries;
@@ -343,7 +351,7 @@ Single inference writes `single_<run_id>/response.json` and `record.json` (the f
 
 | Setting | Accepted values | Default |
 |---|---|---|
-| `GATE_SCOPE` | `non_whitelisted`, `blacklisted_only` | `non_whitelisted` |
+| ~~`GATE_SCOPE`~~ | ~~`non_whitelisted`, `blacklisted_only`~~ | Retired 2026-12-05 (D2_1i-24) |
 | `LLM_METHOD` | `CLAUDE` (this pipeline); `API`, `LOCAL` (runtime and stand-alone service only) | `CLAUDE` |
 | `EXTRACTION_FAILURE_POLICY` | `fail_closed_vote`, `fail_closed`, `degraded`, `design1_parity` | `fail_closed_vote` |
 | Dataset / single-message file type | `.csv`, `.json`, `.txt` | — |
@@ -351,7 +359,7 @@ Single inference writes `single_<run_id>/response.json` and `record.json` (the f
 
 It is enforced as well as documented:
 - `PipelineSettings.validate()` checks each setting against that list. A refused value is reported with every accepted value and its meaning.
-- The `--policy` and `--gate-scope` flags of `inference.batch` take their `choices` from `options.py`. The service's `--gate-scope` and `--llm-method` take theirs from the runtime's `VALID_*` lists, which are no longer retyped.
+- The `--policy` flag of `inference.batch` takes its `choices` from `options.py`. The service's `--llm-method` takes its from the runtime's `VALID_*` list, which is no longer retyped. (`--gate-scope` was removed from both with D2_1i-24.)
 - `tests/test_options.py` fails if:
   - `options.py` differs from the runtime's lists (`design2_1/config.py`) or the service's (`service/settings.py`);
   - the notebook's Section 2 stops naming any accepted value;
@@ -377,6 +385,72 @@ It is enforced as well as documented:
 
 **Why:** the user's decision (2026-12-03): "accept all three files but check that there is only one row in the file when in single message mode … the batch mode should also accept all three file types".
 
+### D2_1i-23 — One explicit table combines the text verdict and the URL verdict
+
+**Problem (Notion DEVTG-1598, status 2026-10-13).** The three rules ("text fraud: flag; text benign and URL suspicious: flag with the URL as the reason; text benign and URL cleared or absent: allow") did not exist as rules. "Text fraud wins" was a side effect of the override gate. "Suspicious URL flags" depended on a config string (`gate_scope`) whose module default was the opposite. Nothing said to the user why a link was or was not trusted.
+
+**Decision.** `design2_1/combination.py` holds a table, as data, of every (text verdict × URL class) pair and its outcome: flag, the vote, or defer. The full table, the inputs and the outcomes are in [`design2_1_inference_combination_rules.md`](design2_1_inference_combination_rules.md).
+- **URL Hard Override #1 leaves the gate.** The table's URL rows replace it. The gate keeps OVR#2 to OVR#4 and is checked first.
+- **The text verdict is the vote before any override** (`Scores.majority_vote`). The voters are untouched.
+- **`url_verdict_v2_1.py` is not modified.** The URL class is read from what it already returns, and a test guards the two trace fields the table depends on.
+- **When the text and a flagging link both say fraud, the link rule is recorded as deciding.** It needs no language model, and recording it this way keeps `decision_path`, `score` and `shadow_score` exactly as before for those messages.
+- **The record gains `fired_rule`, `rule_evidence` and `user_message`; the response gains `fired_rule` and `user_message`** (appended after the benchmark's 23 keys). `/readyz`, `metrics.json` and `metrics.md` report the table's version and the rule behind every answer, false positive and false negative.
+- **`tests/test_combination_rules.py`:**
+  - fails unless the table covers every pair;
+  - fails unless the table matches both the hand-written expected table and the spec document (including its version);
+  - checks that, compared with the retired gate, only the rows D2_1i-25 changes behave differently.
+
+**Why:** the product owner (2026-12-05) accepted the recommendation to make the rules explicit, rather than document the gate. *Alternatives considered:* spec §9.
+
+### D2_1i-24 — `gate_scope` is retired
+
+**Decision.** `gate_scope` is removed from the runtime config, the service settings and command line, the pipeline settings, command line and notebook, the record and `/readyz`.
+- **Its old `non_whitelisted` behaviour is what the table does.** Under the table, an unrecognised link always flags.
+- **Passing it is refused with the reason** (`design2_1/config.py` `RETIRED_SETTINGS`), not ignored.
+- **A run started under it cannot be resumed,** because its answers came from the gate, not the table.
+- **The load-time guards that applied only under `non_whitelisted` now always apply:** url_verdict ≥ 2.1 and a non-empty whitelist.
+- **The URL module is called with its own default scope.** That only sets its `url_hard_override` flag and the wording of a SUSPICIOUS reason, and the table reads neither.
+
+**Why:** the product owner (2026-12-05) chose to remove it completely, rather than keep it for replaying old runs. Old runs stay reproducible from the git history. With the setting gone, a deployment can no longer run a different rule set from every recorded figure because a value was set differently. The URL module's default (`blacklisted_only`) and the pipeline's (`non_whitelisted`) no longer disagree, because neither is read. **Found while deciding:** under `blacklisted_only`, an unknown link's URL verdict reached no voter. The URL module's comment says it "reaches the classifier as a weighted signal", but the voters' features come only from the language model's extraction. The setting therefore only delayed the flag until the link's second appearance, when the blacklist had learned it.
+
+### D2_1i-25 — A link whose website cannot be identified flags
+
+**Problem.** When the URL module finds a link but cannot resolve its owner domain, it returns `NO_URL`, exactly as for a message without a link. Examples: an IP address (`http://192.168.0.1/login`), `localhost`, an unknown ending. A benign-looking text with such a link was allowed.
+
+**Decision.** The table's URL class `UNRESOLVED` is `NO_URL` with `url_trace.extracted_url` set. It flags (`R2D_URL_UNRESOLVED`), with reason code `URL_UNRESOLVED` (last in precedence) and the user message "We cannot verify this link. Do not tap it."
+
+**Not covered:** links on endings the URL module does not recognise at all (`.co`, `.to`, `.am`, `.fan`; `Notes.md`) are never extracted, so they never reach this class. That fix belongs in `BARE_DOMAIN_TLDS`, in the byte-identical module, and needs its own decision.
+
+**Why:** the product owner (2026-12-05) accepted closing the gap. This is the one row that changes which messages are flagged. Its false-alarm cost has not been measured yet (open item).
+
+### D2_1i-26 — Learned blacklist hits are told apart from curated ones
+
+**Problem.** The URL module adds every first-seen domain to the blacklist working copy (`origin: live_traffic`), and its next appearance returns `BLACKLISTED`, exactly like a curated scam domain. In the 2026-12-03 false-alarm test, all 10 `BLACKLISTED` hits were learned in the same run. `blacklist_v1.1_r1.json` itself ships 617 learned entries.
+
+**Decision.** The URL class is split on `url_trace.origin_at_hit`:
+- **`live_traffic` → `BLACKLISTED_LEARNED`.**
+  - Rule `R2B`; reason code `URL_BLACKLISTED_LEARNED`, ranked below every gate arm.
+  - User message "We cannot verify this link…".
+- **Anything else → `BLACKLISTED`.**
+  - Rule `R2A`; `URL_BLACKLISTED`, first in precedence.
+  - User message "This link has been reported as a scam…" (new, provisional wording).
+
+Both still flag.
+
+**Why:** the product owner (2026-12-05) accepted. The strong warning is kept for confirmed scams. A message is never flagged or allowed differently because of this decision; only its wording and the evidence change. `primary_reason` and `override_fired` can change when a sender arm also fired, because the learned code now ranks lower.
+
+### D2_1i-27 — The table has a row for "no text verdict"
+
+**Problem.** When the extraction fails (or in null-extraction mode), the voters have no input. Before D2_1i-23, a bad link was still caught by the gate during an outage. With OVR#1 moved into the table, the table must catch it itself.
+
+**Decision.**
+- **The text verdict is `unavailable` whenever `extraction.error` is set.**
+- **A flagging link still flags** (`R2A` to `R2D`).
+- **A cleared link, or none, is `R5_TEXT_UNAVAILABLE` (outcome *defer*).** The record keeps the vote exactly as before, says nothing to the user, and the service's `extraction_failure_policy` decides the answer (D2_1i-06).
+
+**Why:** the product owner (2026-12-05) accepted. Behaviour during an outage is unchanged.
+
+
 ---
 
 ## 4. Open items
@@ -388,4 +462,7 @@ It is enforced as well as documented:
 | `CONCURRENCY = 4` | A default, not measured against the vendor's rate limits for this account. |
 | Blacklist order effects (D2_1i-10) | Recorded, not removed. Set `CONCURRENCY = 1` for a fully deterministic order. |
 | Which score users see | Still the product owner's decision (D1_1-06). This pipeline reports both. |
+| User-facing link wording (D2_1i-23, D2_1i-26) | Provisional (`design2_1/placeholders.py`). Needs product sign-off, the "reported as a scam" sentence above all. |
+| False alarms from unresolvable links (D2_1i-25) | None on the 49-message false-alarm set, deterministic rules only (combination rules spec §8). Still to measure with live extraction. |
+| Unrecognised link endings (`.co`, `.to`, `.am`, `.fan`) | Never extracted, so the combination table never sees them. The fix is in `url_verdict_v2_1.py`, which is kept byte-identical; needs its own decision. |
 | Same package name as the benchmark | This folder and `design2_1_depArchitecture/` both contain a package called `design2_1`. Each folder puts only itself on `sys.path`, so they do not collide. A process that imports both would get whichever comes first on the path. Rename one if they ever need to share a process. |

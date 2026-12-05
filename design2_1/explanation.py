@@ -29,7 +29,10 @@ _OVERRIDE_PHRASES = {
     rc.ENTITY_DOMAIN_MISMATCH: "the message names a brand but links to a domain that brand does not use",
     rc.SENDER_BRAND_MISMATCH: "the sender's address does not belong to the brand the message names",
     rc.SENDER_BRAND_MULTIPLICITY: "the sender's address names more than one brand",
+    rc.URL_BLACKLISTED_LEARNED: ("the link points to a domain the blacklist learned from earlier messages "
+                                 "(seen before, never confirmed as a scam)"),
     rc.URL_DOMAIN_UNRECOGNIZED: "the link points to a domain that is on neither the known-good nor the known-bad list",
+    rc.URL_UNRESOLVED: "the message contains a link whose website could not be identified",
 }
 
 _VOTE_PHRASES = {

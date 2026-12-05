@@ -1,18 +1,19 @@
 """
 Runtime configuration for Design 2_1's runtime (a copy of Design 1_1's).
 
-Two fields have NO default, deliberately:
+One field has NO default, deliberately:
 
-* `gate_scope` — `url_verdict_v2_1.py` defaults to "blacklisted_only", which
-  is not what the notebook runs. The notebook reaches "non_whitelisted" only
-  by passing it on every call (§5). A runtime that inherits a default runs a
-  different gate from every recorded figure, so the value must be stated.
 * `llm_method` — which extractor ran is part of what a figure means (the
   bundle was trained on DeepSeek extractions via "API"), so it is stated per
   run rather than inherited. Not required when `null_extraction=True`.
 
 API keys are read from environment variables named here; their values are
 never stored on the config or written to any record.
+
+`gate_scope` is retired (D2_1i-24). It set how far URL Hard Override #1
+reached; the combination table (combination.py, D2_1i-23) now fixes what
+every kind of link does, so there is nothing left to choose. Passing it is
+refused with that explanation (RETIRED_SETTINGS), not ignored.
 
 Design 1_1 adds `require_calibrators` (D1_1-01). The default bundle is still
 today's v2 bundle, which carries no calibrators, so the runtime loads and its
@@ -50,21 +51,30 @@ def default_blacklist_path() -> Path:
 
 # Every accepted value, and what it does (D2_1i-21; the inference pipeline's own list with the
 # same meanings is inference/options.py, and tests/test_options.py holds the two equal):
-#   gate_scope  "non_whitelisted"   fail-closed: ANY URL domain not on the whitelist forces a fraud
-#                                   verdict. What the v3 training notebook runs.
-#               "blacklisted_only"  only a blacklisted domain forces it; an unknown domain reaches the
-#                                   voters as a weighted signal. url_verdict's own default (pre-v3).
 #   llm_method  "CLAUDE"  Anthropic Messages API (claude_model, key claude_api_key_env)
 #               "API"     OpenRouter (llm_api_model, key llm_api_key_env)
 #               "LOCAL"   a local Ollama server (llm_local_url, llm_local_model)
 #               None      allowed only with null_extraction=True (no extractor at all)
-VALID_GATE_SCOPES = ("blacklisted_only", "non_whitelisted")
 VALID_LLM_METHODS = ("API", "LOCAL", "CLAUDE")
+
+# Settings that existed once and were removed on purpose. A caller still passing one is told why,
+# rather than having it silently ignored or failing with a bare "unexpected keyword".
+RETIRED_SETTINGS = {
+    "gate_scope": ("gate_scope was retired (D2_1i-24): the combination table "
+                   "(design2_1/combination.py, D2_1i-23) decides what every kind of link does. "
+                   "Remove it. Its old 'non_whitelisted' behaviour is what the table does."),
+}
+
+
+def refuse_retired(settings: dict, where: str) -> None:
+    """Raise ValueError naming every retired setting in `settings`."""
+    found = [k for k in settings if k in RETIRED_SETTINGS]
+    if found:
+        raise ValueError(f"{where}: " + " ".join(RETIRED_SETTINGS[k] for k in found))
 
 
 @dataclass(frozen=True)
 class RuntimeConfig:
-    gate_scope: str
     llm_method: Optional[str]
     null_extraction: bool = False
 
@@ -102,12 +112,6 @@ class RuntimeConfig:
     output_dir: Path = Path("outputs")                           # relative to DATA_DIR (the repository root)
 
     def __post_init__(self) -> None:
-        if self.gate_scope not in VALID_GATE_SCOPES:
-            raise ValueError(
-                f"gate_scope must be passed explicitly as one of {VALID_GATE_SCOPES}, "
-                f"got {self.gate_scope!r}. There is no default: url_verdict's own "
-                f"default ('blacklisted_only') is not the gate the notebook runs."
-            )
         if not isinstance(self.require_calibrators, bool):
             raise TypeError("require_calibrators must be a bool")
         if not isinstance(self.require_extractor_match, bool):

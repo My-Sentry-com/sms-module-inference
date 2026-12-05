@@ -1,6 +1,9 @@
 """
 D2_1i-03: design2_1/ is design1_1/ plus Design 2's blacklist lock plus two changes of its own
-(_paths.py settings, the extractor check). Every other module is byte-identical.
+(_paths.py settings, the extractor check). Every other module is byte-identical, except the
+modules the combination rules change (D2_1i-23 to D2_1i-27: the new combination.py, the gate
+without OVR#1, the URL reason codes, their phrases and the user wording) and gate_scope's
+retirement (D2_1i-24: config.py, provider.py).
 
 Skips cleanly when design1_1_depArchitecture/ is not next to this folder: the folder is
 independent (D2_1i-01), and this test only guards the copy while the original is available.
@@ -17,7 +20,15 @@ from conftest import CODE_DIR
 DESIGN1_1 = CODE_DIR.parent / "design1_1_depArchitecture" / "design1_1"
 DESIGN2 = CODE_DIR.parent / "design2_depArchitecture" / "design2"
 OURS = CODE_DIR / "design2_1"
-ALLOWED_TO_DIFFER = {"__init__.py", "_paths.py", "config.py", "classifier.py", "bundle.py"}
+ALLOWED_TO_DIFFER = {"__init__.py", "_paths.py", "config.py", "classifier.py", "bundle.py",
+                     # D2_1i-23 to D2_1i-27 (combination rules) and D2_1i-24 (gate_scope retired)
+                     "gate.py", "reasons.py", "explanation.py", "placeholders.py", "provider.py"}
+ADDED = {"combination.py"}                                  # D2_1i-23
+
+# Design 1_1 classifier lines the combination table replaces (D2_1i-23, D2_1i-24): the verdict,
+# score split, override fields and gate_scope now come from the table, not the gate.
+_REPLACED_BY_COMBINATION = ("gate_scope", "g.fired", "g.decision_path", "g.override_reason",
+                            "url_hard_override", "url_trace = url.get")
 
 pytestmark = pytest.mark.skipif(not DESIGN1_1.is_dir(), reason="design1_1 not present; copy check skipped")
 
@@ -27,7 +38,7 @@ def _names(d: Path) -> set:
 
 
 def test_same_module_set():
-    assert _names(DESIGN1_1) == _names(OURS)
+    assert _names(DESIGN1_1) | ADDED == _names(OURS)
 
 
 def test_every_other_module_is_byte_identical():
@@ -50,6 +61,8 @@ def test_classifier_keeps_every_design1_1_code_line_and_has_the_lock():
         "require_calibrators=config.require_calibrators)",
     }
     for s in _code_lines(DESIGN1_1 / "classifier.py") - rewritten:
+        if any(marker in s for marker in _REPLACED_BY_COMBINATION):
+            continue
         assert s in ours, s
     if DESIGN2.is_dir():                                   # the lock lines come from Design 2 unchanged
         for s in ("lock.acquire()", "T[LOCK_WAIT_STAGE] = time.perf_counter_ns() - t0", "lock.release()"):

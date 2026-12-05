@@ -116,7 +116,6 @@ All settings live in `inference/settings.py` (`PipelineSettings`), each with a c
 | | `REQUIRE_EXTRACTOR_MATCH` | `True` | `True`: refuse calibrators fitted with another extractor model. `False`: accept them (smoke tests) |
 | Extractor | `LLM_METHOD` | `CLAUDE` | **`CLAUDE` only** in this pipeline. The runtime/service also know `API` (OpenRouter) and `LOCAL` (Ollama) (D2_1i-21) |
 | | `CLAUDE_MODEL` | `claude-opus-4-6` | Any Claude model id; must be the bundle's extractor when `REQUIRE_EXTRACTOR_MATCH` |
-| | `GATE_SCOPE` | `non_whitelisted` | `non_whitelisted`: any non-whitelisted URL domain forces fraud (what v3 trains with). `blacklisted_only`: only a blacklisted one does |
 | | `NULL_EXTRACTION` | `False` | `False`: every message goes to Claude. `True`: tests only, no Claude call; every message gets the failure result |
 | Dataset (D2_1i-12, D2_1i-22) | `DATASET_PATH` | none (required for batch) | `.csv`, `.json` (object or array) or `.txt` (one message per line) |
 | | `SENDER_COLUMN`, `MESSAGE_COLUMN`, `COUNTRY_COLUMN` | `sender`, `message`, `receiverISOCountryCode` | CSV columns / JSON keys |
@@ -143,7 +142,7 @@ All settings live in `inference/settings.py` (`PipelineSettings`), each with a c
 | `predictions.csv` | One row per dataset row: label, verdict, scores, reasons, outcome |
 | `metrics.json` / `metrics.md` | Coverage; confusion matrix and accuracy, precision, recall, specificity, F1, balanced accuracy, MCC, overall, by decision path, by coverage, vote-only and per voter; ROC-AUC and PR-AUC; Brier score, log loss, ECE and reliability bins; agreement; reasons; error lists; latency, throughput, per-stage timings, retries, startup, load, memory; blacklist build-up; provenance |
 | `single_<timestamp>/` | A single message: `response.json`, `record.json`, `source.json` (typed, or the file's path, type and SHA-256) |
-| `service/start_<n>/` | The service's logs (with full 43-key records), blacklist dump, stdout/stderr, `/readyz` reply |
+| `service/start_<n>/` | The service's logs (with full 45-key records), blacklist dump, stdout/stderr, `/readyz` reply |
 
 Run folders contain message-derived content and are **gitignored**.
 
@@ -156,10 +155,11 @@ BR_SMS_Design2_Inference/     the repository root (DATA_DIR, URL_VERDICT_DIR by 
 ├── README.md                 this file
 ├── design2_1_inference.ipynb the pipeline in one notebook
 ├── Notes.md                  working notes behind the reports
-├── docs/                     decisions, diagram, process flow
+├── docs/                     decisions, diagram, process flow, the combination rules spec
 │   └── reports/              false-alarm test reports (leadership, developers)
 ├── design2_1/                runtime: Design 1_1 (calibration) + Design 2's blacklist lock
-├── service/                  Design 2's FastAPI service + fail_closed_vote + the 23-key calibrated response
+│                             + combination.py, the text × URL rule table (D2_1i-23)
+├── service/                  Design 2's FastAPI service + fail_closed_vote + the 25-key calibrated response
 ├── inference/                the pipeline: options (every fixed list of values), settings, labels,
 │                             bundle search, dataset (.csv/.json/.txt), service process, client,
 │                             evaluation, report, single and batch CLIs
@@ -187,20 +187,21 @@ BR_SMS_Design2_Inference/     the repository root (DATA_DIR, URL_VERDICT_DIR by 
 | File | What it proves | Data |
 |---|---|---|
 | `test_scoring_parity.py`, `test_matrix_parity.py`, `test_extraction_parity.py`, `test_senderid_lift_parity.py`, `test_calibration.py` | The runtime computes what the v3 training notebook computes (feature rows, GO/OW/DT, extraction, SenderID, calibration maths). Skipped if the notebook is absent. | notebook source, the calibrated bundle, synthetic calibrators |
-| `test_gate_and_record.py`, `test_url_working_copy.py`, `test_lock.py` | Override gate, reason codes, the 43-key record, the blacklist working copy and lock | real reference data, null extraction |
+| `test_combination_rules.py` | The combination table covers every (text verdict, URL class) pair and is the documented one; the spec's table and version match the code; the URL class is read correctly from `url_verdict_v2_1.py`'s own result; against the retired gate only the intended rows changed; every rule end to end through the real classifier (D2_1i-23 to D2_1i-27) | real reference data, a stand-in extractor, null extraction |
+| `test_gate_and_record.py`, `test_url_working_copy.py`, `test_lock.py` | Override gate (OVR#2–4), reason codes, the 45-key record, the blacklist working copy and lock | real reference data, null extraction |
 | `test_contract.py`, `test_service.py` | Design 2's contract and HTTP boundary, under Design 2's policies | FastAPI test client |
-| `test_policy_and_calibrated_response.py` | `fail_closed_vote` (503 without an override, vote-free 200 with one, record logged for a 503); the 23-key response, compared with the design 2_1 benchmark's source; calibrated values through the app | synthetic calibrators |
+| `test_policy_and_calibrated_response.py` | `fail_closed_vote` (503 without an override, vote-free 200 with one, record logged for a 503); the 25-key response, its first 23 compared with the design 2_1 benchmark's source; calibrated values through the app | synthetic calibrators |
 | `test_extractor_match.py` | The real bundle passes both load checks; calibrators fitted with another extractor, or with none recorded, are refused at load | the calibrated bundle, synthetic variants of it |
 | `test_runtime_copy.py` | `design2_1/` differs from `design1_1/` only where D2_1i-03 allows. Skipped if `design1_1/` is absent. | source files |
 | `test_labels_bundle_dataset.py` | Label mapping, the exactly-one bundle search with every rejection reason, dataset checks, settings | synthetic files |
 | `test_client_evaluate_report.py` | Concurrent client and resume selection; every metric against hand-computed values; the report's sections | a stand-in HTTP server, synthetic results |
 | `test_pipeline_end_to_end.py` (slow) | The whole pipeline with a real service: bundle search, `fail_closed_vote`, resume (a second service start), `design1_parity` with calibration metrics; one message from a `.json` file | synthetic calibrated bundle, 12 corpus rows, null extraction |
-| `test_options.py` | Every fixed list of values in `options.py` equals the runtime's / service's; Section 2 names every accepted value and explains both values of every boolean; unlisted values are refused with the full list; CLI choices come from `options.py` (D2_1i-21) | source, notebook JSON |
+| `test_options.py` | Every fixed list of values in `options.py` equals the runtime's / service's; Section 2 names every accepted value and explains both values of every boolean; unlisted values are refused with the full list; CLI choices come from `options.py` (D2_1i-21); `gate_scope` stays retired everywhere (D2_1i-24) | source, notebook JSON |
 | `test_file_inputs.py` | `.csv` (BOM), `.json` (object, array, refusals), `.txt` (blank lines, line ids); single-message file: one accepted, several refused with the count and batch advice before any service start; label precedence (D2_1i-22) | synthetic files |
 | `test_notebook.py` | Every mirrored cell equals its module; the notebook is current; it runs end to end (slow) | as above |
 | `test_blacklist_default.py` | The default blacklist is r1 when `DATA_DIR` holds it, else r0; an explicit path wins; the classifier here loads r1 | temporary folders, reference data |
 | `test_live_messages.py` | The live test's built-in messages load as a labelled dataset (both classes, 15-call ceiling), and the URL gate routes them as the live test expects. Runs without Claude, on every `pytest` | `LIVE_MESSAGES`, null extraction |
-| `test_live_smoke.py` (live) | The whole pipeline with live Claude extraction: every answer is a 200 with the 23 keys, no extraction errors, the extractor is `claude-opus-4-6`, the URL override and the vote are both exercised, and every answer that reports the vote carries calibrated fields. No verdict is asserted | 5 built-in made-up messages (`tests/helpers.py` `LIVE_MESSAGES`), the calibrated bundle (both requirements on) |
+| `test_live_smoke.py` (live) | The whole pipeline with live Claude extraction: every answer is a 200 with the 25 keys, no extraction errors, the extractor is `claude-opus-4-6`, a link rule and the vote are both exercised, and every answer that reports the vote carries calibrated fields. No verdict is asserted | 5 built-in made-up messages (`tests/helpers.py` `LIVE_MESSAGES`), the calibrated bundle (both requirements on) |
 
 The corpus rows in the tests are **test inputs only**. An inference dataset never contains training data (D2_1i-14). The live test sends no corpus rows: its messages are made up.
 
@@ -209,6 +210,31 @@ The corpus rows in the tests are **test inputs only**. An inference dataset neve
 ---
 
 ## Change log
+
+### 2026-12-05 — Combination rules (text verdict × URL verdict); `gate_scope` retired
+
+Branch `feature/dms-sms-module-verdict-rule-table`. Notion: *Combination rules (merge text verdict and URL verdict)*, DEVTG-1598. Full rule set: [`docs/design2_1_inference_combination_rules.md`](docs/design2_1_inference_combination_rules.md).
+
+- **The verdict now comes from one explicit table** (`design2_1/combination.py`, D2_1i-23).
+  - The table maps the text verdict (the vote before any override, or `unavailable`) × the URL class to flag, the vote, or defer.
+  - URL Hard Override #1 moved out of the gate into the table; the gate keeps OVR#2 to OVR#4 and is checked first.
+  - `url_verdict_v2_1.py` is unchanged; the table reads what it already returns.
+  - *Why:* the Notion task found the three rules existed only as side effects of the gate and a config string.
+- **`gate_scope` removed** from the runtime, service, pipeline, notebook, record and `/readyz` (D2_1i-24).
+  - Passing it is refused with the reason, and a run started under it cannot be resumed.
+  - `/readyz` and `metrics.json` report `combination_rules_version` instead.
+  - *Why:* the table fixes what an unknown link does (flag, as `non_whitelisted` did), so there was nothing left to choose.
+- **A link whose website can't be identified now flags** (`UNRESOLVED`, rule `R2D`, code `URL_UNRESOLVED`, D2_1i-25). Examples: an IP address, `localhost`, an unknown ending. *Why:* it was treated as "no link", so `http://192.168.0.1/login` in a benign-looking text was allowed. **This is the only change to which messages are flagged.**
+- **Learned blacklist hits are told apart from curated ones** (`BLACKLISTED_LEARNED`, rule `R2B`, code `URL_BLACKLISTED_LEARNED`, ranked below the gate arms, D2_1i-26). *Why:* every blacklisted hit in the 2026-12-03 false-alarm test was a domain the blacklist had learned in the same run, yet it would have been worded as a confirmed scam.
+- **The table has a "no text verdict" row** (`R5_TEXT_UNAVAILABLE`, D2_1i-27). *Why:* bad links are still caught during an extraction outage; everything else follows `extraction_failure_policy` as before.
+- **New fields.**
+  - Record (45 keys): `fired_rule`, `rule_evidence`, `user_message`.
+  - Response (25 keys): `fired_rule`, `user_message`, appended after the benchmark's 23.
+  - Log line: `fired_rule`, `url_class`. Metric: `sms_combination_rule_fires`.
+  - `metrics.json` / `metrics.md` / `predictions.csv`: the rule behind every answer, false positive and false negative.
+  - The user-facing wording is **provisional** (`design2_1/placeholders.py`).
+- **Tests:** new `tests/test_combination_rules.py`; the existing tests updated; the notebook rebuilt. 315 pass and 43 skip; the skips depend on the environment, as before. The slow tests skip here because `hybrid_sms_dataset.csv` is not in the repository. The live smoke test was not run.
+- **Checked before and after on the 49-message false-alarm set** (real service, null extraction, concurrency 1). All 49 keep the same verdict, decision path and scores. The only differences are the reason codes of the 10 learned blacklist hits (D2_1i-26). Details: spec §8.
 
 ### 2026-12-04 — False-alarm test, reports and a second bundle
 
@@ -310,6 +336,9 @@ The corpus rows in the tests are **test inputs only**. An inference dataset neve
 | Test inputs | `hybrid_sms_dataset.csv` is not in this repository, so the two slow end-to-end tests skip. (The live test no longer needs it.) |
 | `CONCURRENCY = 4` | A default, not measured against the account's rate limits. |
 | False positives on genuine business texts | Open (2026-12-04): 41 of 49 (02DEC2026) and 40 of 49 (03DEC2026) genuine texts flagged. Needs a training cycle; see the [reports](docs/reports/) for the recommendations. |
+| User-facing link wording | Open (2026-12-05): provisional in `design2_1/placeholders.py`; needs product sign-off, "reported as a scam" above all (D2_1i-26). |
+| False alarms from unresolvable links | Partly checked (2026-12-05): none on the 49-message set with the deterministic rules alone. Still to measure with live extraction (D2_1i-25). |
+| Unrecognised link endings (`.co`, `.to`, `.am`, `.fan`) | Open: never extracted, so the combination table never sees them. The fix is in `url_verdict_v2_1.py` (kept byte-identical); needs its own decision. |
 | Which bundle is the default | Open: two calibrated bundles are in the folder, and the runtime, service and tests default to 02DEC2026. Decide which to keep as the default, or keep only one in the folder. |
 
 ### 2026-12-03 — Design documents written (before the code)

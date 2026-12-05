@@ -32,6 +32,8 @@ RESPONSES = Counter("sms_classify_responses", "/classify responses by HTTP statu
 DECISION_PATH = Counter("sms_decision_path", "Routing split by decision_path (D2-16).", ["decision_path"])
 COVERAGE = Counter("sms_coverage", "Responses by coverage (D2-16).", ["coverage"])
 OVERRIDE_ARM = Counter("sms_override_arm_fires", "Override arm fires (internal arm names).", ["arm"])
+FIRED_RULE = Counter("sms_combination_rule_fires",
+                     "Which combination rule decided each answered message (D2_1i-23).", ["rule"])
 STAGE_SECONDS = Histogram("sms_stage_seconds", "Classifier stage timings (design 1 stages plus "
                           "blacklist_lock_wait).", ["stage"], buckets=_BUCKETS)
 SERVER_INTERNAL_SECONDS = Histogram("sms_server_internal_seconds",

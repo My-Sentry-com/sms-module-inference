@@ -24,7 +24,7 @@ The three folder settings reach the SERVICE subprocess as environment variables
 (service_env() below), because a uvicorn worker cannot receive Python objects; the
 runtime's design2_1/_paths.py reads them.
 
-SETTINGS WITH A FIXED LIST OF VALUES (D2_1i-21) — gate_scope, llm_method,
+SETTINGS WITH A FIXED LIST OF VALUES (D2_1i-21) — llm_method,
 extraction_failure_policy, and the dataset file type — are listed with EVERY accepted value and
 its meaning in inference/options.py; validate() refuses anything else. Booleans have their True and
 False meaning written beside the field below.
@@ -41,7 +41,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Optional
 
-from inference.options import CHOICE_SETTINGS, DEFAULT_GATE_SCOPE, DEFAULT_LLM_METHOD, DEFAULT_POLICY, FILE_TYPES, check
+from inference.options import CHOICE_SETTINGS, DEFAULT_LLM_METHOD, DEFAULT_POLICY, FILE_TYPES, check
 
 try:
     CODE_DIR = Path(__file__).resolve().parent.parent        # the repository root
@@ -57,7 +57,7 @@ ENV_MODULES_DIR = "DESIGN2_1_MODULES_DIR"
 # The service's own API key variable (D2-15). Its value is random per service start (D2_1i-02).
 SERVICE_KEY_ENV = "DESIGN2_1_SERVICE_API_KEY"
 
-# The accepted values of gate_scope, llm_method and extraction_failure_policy are in
+# The accepted values of llm_method and extraction_failure_policy are in
 # inference/options.py (D2_1i-21), with what each one does.
 # The runtime's extraction retry loop makes at most this many calls per message (design 1 #13).
 EXTRACTION_ATTEMPTS_PER_MESSAGE = 3
@@ -101,7 +101,6 @@ class PipelineSettings:
     #          (error "NULL_EXTRACTION_MODE"), the voters score 0, only overrides can decide.
     #          Tests of the plumbing only; the metrics describe nothing about the model.
     null_extraction: bool = False
-    gate_scope: str = DEFAULT_GATE_SCOPE                # options.GATE_SCOPES: non_whitelisted | blacklisted_only
 
     # ── Dataset (D2_1i-12) ────────────────────────────────────────────────────
     dataset_path: Optional[Path] = None                 # required for batch; .csv | .json | .txt (options.FILE_TYPES)
@@ -212,7 +211,16 @@ class PipelineSettings:
 
     @classmethod
     def from_manifest(cls, data: dict) -> "PipelineSettings":
-        """Rebuild settings from run_config.json (used by --resume). Unknown keys are ignored."""
+        """
+        Rebuild settings from run_config.json (used by --resume). Unknown keys are ignored,
+        except a retired setting: a run started under gate_scope ran with the override gate,
+        not the combination table (D2_1i-24), so resuming it would mix two rule sets.
+        """
+        if "gate_scope" in data:
+            raise ValueError(
+                "this run was started before gate_scope was retired (D2_1i-24): its answers came "
+                "from URL Hard Override #1, not the combination table, and resuming it would mix "
+                "the two. Start a new run instead.")
         known = {f.name for f in dataclasses.fields(cls)}
         kwargs = {k: v for k, v in data.items() if k in known}
         for k in ("fraud_labels", "benign_labels"):

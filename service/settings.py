@@ -6,9 +6,10 @@ A uvicorn worker is a separate process that imports the app on its own
 They travel as JSON in one environment variable, `DESIGN2_1_SERVICE_SETTINGS`,
 which `__main__` sets before starting uvicorn and every worker reads back.
 
-`gate_scope` and `llm_method` keep design 1's rule: no default (D2-13). They
-are validated by building the runtime's own `RuntimeConfig`, so there is one
-setting for each, not two.
+`llm_method` keeps design 1's rule: no default (D2-13). It is validated by
+building the runtime's own `RuntimeConfig`, so there is one setting, not two.
+`gate_scope` is retired (D2_1i-24); settings that still carry it are refused
+with the reason (design2_1/config.py RETIRED_SETTINGS).
 
 The API key is never a setting: the service reads it from the environment
 variable named by `api_key_env` and refuses to start without it (D2-15). The
@@ -34,7 +35,7 @@ import os
 from dataclasses import asdict, dataclass
 from typing import Optional
 
-from design2_1.config import RuntimeConfig
+from design2_1.config import RuntimeConfig, refuse_retired
 
 from . import placeholders as ph
 
@@ -57,7 +58,6 @@ _REFERENCE_PATH_FIELDS = ("whitelist_path", "blacklist_path", "brand_canonical_m
 
 @dataclass(frozen=True)
 class ServiceSettings:
-    gate_scope: str
     llm_method: Optional[str]
     null_extraction: bool = False
     bundle_path: str = "output_5_direct_inference_bundle_hybrid_claude-opus-4-6_02DEC2026.pkl"   # the calibrated bundle in DATA_DIR
@@ -84,7 +84,7 @@ class ServiceSettings:
 
     api_key_env: str = "DESIGN2_1_SERVICE_API_KEY"      # D2-15
     log_dir: Optional[str] = None       # None = one JSON line per request on stdout (D2-11)
-    full_trace_log: bool = False        # adds the full 43-key record; loopback only (D2-11, D2_1i-08)
+    full_trace_log: bool = False        # adds the full 45-key record; loopback only (D2-11, D2_1i-08)
     mutation_dump_dir: Optional[str] = None   # blacklist mutations + memory at shutdown (D2_1i-10)
     stub_data: bool = False             # framework baseline: imports only, no data (D2-10)
 
@@ -101,14 +101,14 @@ class ServiceSettings:
         if self.full_trace_log and not _is_loopback(self.host):
             raise ValueError("full_trace_log puts message-derived content in the log; it is "
                              "refused unless the service is bound to loopback (D2-11)")
-        self.runtime_config()           # validates gate_scope / llm_method / null_extraction
+        self.runtime_config()           # validates llm_method / null_extraction
 
     def runtime_config(self) -> RuntimeConfig:
         kwargs = {name: getattr(self, name) for name in _REFERENCE_PATH_FIELDS
                   if getattr(self, name) is not None}
         if self.claude_model is not None:
             kwargs["claude_model"] = self.claude_model
-        return RuntimeConfig(gate_scope=self.gate_scope, llm_method=self.llm_method,
+        return RuntimeConfig(llm_method=self.llm_method,
                              null_extraction=self.null_extraction, bundle_path=self.bundle_path,
                              require_calibrators=self.require_calibrators,
                              require_extractor_match=self.require_extractor_match, **kwargs)
@@ -118,7 +118,9 @@ class ServiceSettings:
 
     @classmethod
     def from_json(cls, text: str) -> "ServiceSettings":
-        return cls(**json.loads(text))
+        data = json.loads(text)
+        refuse_retired(data, "service settings")
+        return cls(**data)
 
     @classmethod
     def from_env(cls) -> "ServiceSettings":

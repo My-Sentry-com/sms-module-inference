@@ -141,8 +141,10 @@ def test_calibrated_risk_band_is_a_separate_placeholder():
     assert placeholders.risk_band(0.45) == "medium"              # combined_score bands unchanged
 
 
-def test_record_has_43_keys():
-    assert len(RECORD_KEYS) == 43 and len(set(RECORD_KEYS)) == 43
+def test_record_has_45_keys():
+    # 43 (D1_1-04) - gate_scope (D2_1i-24) + fired_rule, rule_evidence, user_message (D2_1i-23)
+    assert len(RECORD_KEYS) == 45 and len(set(RECORD_KEYS)) == 45
+    assert "gate_scope" not in RECORD_KEYS
     assert set(NEW_KEYS) <= set(RECORD_KEYS)
 
 

@@ -55,7 +55,6 @@ def service_settings_dict(settings, bundle_path: str, *, port: int, log_dir: Pat
     the blacklist lock on (D2-08), mutations dumped at shutdown (D2_1i-10).
     """
     return {
-        "gate_scope": settings.gate_scope,
         "llm_method": None if settings.null_extraction else settings.llm_method,
         "null_extraction": settings.null_extraction,
         "bundle_path": str(bundle_path),

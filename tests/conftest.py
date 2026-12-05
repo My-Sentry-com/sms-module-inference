@@ -64,7 +64,7 @@ def classifier():
     """A null-extraction classifier, no lock: real reference data and the calibrated bundle, no API spend."""
     from design2_1.classifier import Classifier
     from design2_1.config import RuntimeConfig
-    return Classifier.load(RuntimeConfig(gate_scope="non_whitelisted", llm_method=None, null_extraction=True))
+    return Classifier.load(RuntimeConfig(llm_method=None, null_extraction=True))
 
 
 @pytest.fixture(scope="session")

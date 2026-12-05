@@ -56,6 +56,16 @@ PROVISIONAL_REASON_CODES = (
     CODE_EXTRACTION_NOT_EVALUABLE,
 )
 
+# ── User-facing link sentences (combination rules, D2_1i-23, D2_1i-26) ────────
+# PROVISIONAL wording, awaiting product sign-off. The first and third are the
+# strings in the Notion definition of done for "Combination rules (merge text
+# verdict and URL verdict)"; the second is new (D2_1i-26: a curated blacklist
+# hit is a confirmed report, a learned one is not). design2_1/combination.py
+# decides which one, if any, a message gets.
+USER_MSG_URL_RECOGNIZED = "This link is from a company we recognize."
+USER_MSG_URL_REPORTED = "This link has been reported as a scam. Do not tap it."
+USER_MSG_URL_UNVERIFIED = "We cannot verify this link. Do not tap it."
+
 
 def _band(value: Optional[float], cuts) -> Optional[str]:
     if value is None:

@@ -18,17 +18,19 @@ Deployment_Architecture/
 │   │
 │   ├── design2_1/      RUNTIME (Phases A + B)  copy of design1_1/ + Design 2's lock (D2_1i-03)
 │   │   ├── _paths.py          reads DESIGN2_1_DATA_DIR / _URL_VERDICT_DIR / _MODULES_DIR   ← changed
-│   │   ├── config.py          RuntimeConfig (+ require_extractor_match)                    ← changed
+│   │   ├── config.py          RuntimeConfig (+ require_extractor_match; gate_scope retired) ← changed
 │   │   ├── bundle.py          load .pkl, validate calibrators, extractor check             ← changed
 │   │   ├── calibration.py     validate · version · apply (Platt / isotonic)
-│   │   ├── classifier.py      load() / classify() → 43-key record; blacklist lock (D2-08)
-│   │   └── provider · extraction · matrix · scoring · gate · reasons · explanation · placeholders
+│   │   ├── classifier.py      load() / classify() → 45-key record; blacklist lock (D2-08)  ← changed
+│   │   ├── combination.py     the rule table: text verdict × URL class (D2_1i-23 … 27)     ← new
+│   │   ├── gate.py            override gate, OVR#2 to OVR#4 (OVR#1 moved to the table)     ← changed
+│   │   └── provider · extraction · matrix · scoring · reasons · explanation · placeholders
 │   │
 │   ├── service/        HTTP SERVICE            copy of Design 2's service/
 │   │   ├── __main__.py        python -m service → uvicorn, 1 worker (D2_1i-11)
 │   │   ├── settings.py        ServiceSettings (+ path settings, requirements, new policy)  ← changed
 │   │   ├── app.py             /healthz /readyz /metrics /classify; fail_closed_vote 503    ← changed
-│   │   ├── contract.py        43-key record → 23-key response, benchmark's order (D2_1i-07)  ← changed
+│   │   ├── contract.py        45-key record → 25-key response, benchmark's 23 first (D2_1i-07, 23)  ← changed
 │   │   ├── logline.py         content-free line (+ full record on loopback, D2_1i-08)       ← changed
 │   │   ├── metrics.py         Prometheus counters and histograms
 │   │   └── placeholders.py    size limits, thread pool, sentences
@@ -78,7 +80,7 @@ Deployment_Architecture/
  │                                   │                                │  key   │                                                              │
  │                                   v                                │        │  /classify (async):                                          │
  │   client.run_batch: CONCURRENCY threads, keep-alive sessions       │ HTTP   │    checks ─> run_in_threadpool(classify) ─> policy ─>        │
- │     POST /classify {event_id, sender, message, country}  ──────────┼──────> │    translate (23 keys) ─> log line (+ full record)           │
+ │     POST /classify {event_id, sender, message, country}  ──────────┼──────> │    translate (25 keys) ─> log line (+ full record)           │
  │     ◄── 200 response | 503 extraction_unavailable  ◄───────────────┼─────── │                                                              │
  │     append to results.jsonl (lock)                                 │        │  thread pool (40) ──> Claude Messages API  ─────────> vendor │
  │                                   │                                │ SIGTERM│                                                              │
@@ -135,13 +137,14 @@ POST /classify
 Classifier.classify()   (worker thread; Design 1_1's stages)
    guard ─> [lock] URL verdict ─> blacklist apply [unlock] ─> SenderID ─> EXTRACTION (Claude, ≤3 tries)
    ─> feature rows ─> GO · OW · DT ─> majority ─> combined_score ─> calibrators (if any)
-   ─> override gate ─> reason codes ─> explanation ─> 43-key record
+   ─> override gate (OVR#2–4) ─> COMBINATION TABLE (text verdict × URL class; D2_1i-23)
+   ─> reason codes ─> explanation ─> 45-key record (fired_rule, rule_evidence, user_message)
    │
    v
 policy = fail_closed_vote (D2_1i-06)
    extraction failed?
-     ├─ no ─────────────────────────────────────────────> translate: full 23-key response, coverage "full"
-     └─ yes ─ override fired?
+     ├─ no ─────────────────────────────────────────────> translate: full 25-key response, coverage "full"
+     └─ yes ─ override fired?  (the gate, or a flagging link row: D2_1i-27)
                 ├─ yes ─> translate: verdict "fraud", override reasons;   coverage "degraded"
                 │         score, shadow_score, calibrated_score, calibrated_shadow_score,
                 │         confidence, risk_band, vote codes ─> null / removed
@@ -149,7 +152,7 @@ policy = fail_closed_vote (D2_1i-06)
    │
    v
 log line: content-free fields + calibrated fields + status (+ full record, D2_1i-08)
-Prometheus: responses by status, decision path, coverage, override arms, stage histograms
+Prometheus: responses by status, decision path, coverage, override arms, combination rule, stage histograms
 ```
 
 ---

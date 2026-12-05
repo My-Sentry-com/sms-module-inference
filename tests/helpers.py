@@ -81,7 +81,7 @@ def write_bundle(root: Path, stamp: Optional[str], source_bundle: Path, *, calib
 # Five made-up messages, so the live test needs no corpus file and sends no training data
 # (D2_1i-14). They exercise both decision paths with live extraction:
 #   * live-5 links to example.net: reserved for documentation (RFC 2606) and not on the whitelist,
-#     so the URL gate alone (OVR1) forces the override under gate_scope "non_whitelisted".
+#     so the combination table's unrecognised-link rule (R2C) alone decides it (D2_1i-23).
 #   * live-4 links to example.com, which IS on the whitelist, so it reaches the vote with a URL.
 #   * live-1..3 carry no URL; they normally reach the vote (an override from the SenderID check
 #     depends on the live extraction, so the test does not assert their path).

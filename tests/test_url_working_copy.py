@@ -19,13 +19,13 @@ def test_matches_process_batch(classifier, corpus_rows):
 
     expected, _, expected_log = url_verdict.process_batch(
         messages, rd.whitelist, rd.blacklist._pinned, rd.brand_canonical_map,
-        rd.curated_domains, gate_scope="non_whitelisted")
+        rd.curated_domains)               # the module's default scope, as the classifier calls it (D2_1i-24)
 
     wc = BlacklistWorkingCopy(rd.blacklist._pinned, "pinned")
     got = []
     for m in messages:
         r = url_verdict.process_one(m, rd.whitelist, wc.records, rd.compiled_matchers,
-                                    rd.domain_map, gate_scope="non_whitelisted")
+                                    rd.domain_map)
         wc.apply(r["blacklist_mutation"])
         got.append(r)
 

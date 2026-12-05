@@ -141,8 +141,8 @@ def test_claude_thinking_only_response_matches_cell28():
 
 def test_settings_from_config_reads_named_env_vars(monkeypatch):
     monkeypatch.setenv("LLM_API_KEY", "from-env")
-    s = mx.ExtractorSettings.from_config(RuntimeConfig(gate_scope="non_whitelisted", llm_method="API"))
+    s = mx.ExtractorSettings.from_config(RuntimeConfig(llm_method="API"))
     assert s.LLM_API_KEY == "from-env" and s.LLM_METHOD == "API"
     monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
     with pytest.raises(ValueError):
-        mx.ExtractorSettings.from_config(RuntimeConfig(gate_scope="non_whitelisted", llm_method="CLAUDE"))
+        mx.ExtractorSettings.from_config(RuntimeConfig(llm_method="CLAUDE"))

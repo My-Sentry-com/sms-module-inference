@@ -20,13 +20,16 @@ from __future__ import annotations
 from typing import Any, Mapping, Sequence
 
 from . import _paths  # noqa: F401
+from . import combination as comb
 from . import placeholders as ph
 
 import senderid_verdict
 
 # ── Override path (D-19) ─────────────────────────────────────────────────────
 URL_BLACKLISTED = "URL_BLACKLISTED"
+URL_BLACKLISTED_LEARNED = "URL_BLACKLISTED_LEARNED"    # D2_1i-26: added by live traffic, not confirmed
 URL_DOMAIN_UNRECOGNIZED = "URL_DOMAIN_UNRECOGNIZED"
+URL_UNRESOLVED = "URL_UNRESOLVED"                      # D2_1i-25: a link whose owner domain is unknown
 ENTITY_DOMAIN_MISMATCH = "ENTITY_DOMAIN_MISMATCH"
 SENDER_DENYLISTED = senderid_verdict.CODE_SENDER_DENYLISTED
 BODY_CONTACT_DENYLISTED = senderid_verdict.CODE_BODY_CONTACT_DENYLISTED
@@ -40,8 +43,20 @@ OVERRIDE_PRECEDENCE = (
     ENTITY_DOMAIN_MISMATCH,
     SENDER_BRAND_MISMATCH,
     SENDER_BRAND_MULTIPLICITY,
-    URL_DOMAIN_UNRECOGNIZED,      # last: the fail-closed arm, weakest evidence
+    URL_BLACKLISTED_LEARNED,      # seen before, never confirmed (D2_1i-26)
+    URL_DOMAIN_UNRECOGNIZED,      # first seen: the fail-closed rule, weak evidence
+    URL_UNRESOLVED,               # last: not even an owner domain to check (D2_1i-25)
 )
+
+# Combination-table URL class -> its reason code (D2_1i-23). Every class has one.
+URL_CLASS_CODES = {
+    comb.URL_BLACKLISTED: URL_BLACKLISTED,
+    comb.URL_BLACKLISTED_LEARNED: URL_BLACKLISTED_LEARNED,
+    comb.URL_UNRECOGNIZED: URL_DOMAIN_UNRECOGNIZED,
+    comb.URL_UNRESOLVED: URL_UNRESOLVED,
+    comb.URL_CLEARED: ph.CODE_URL_DOMAIN_WHITELISTED,
+    comb.URL_NONE: ph.CODE_NO_URL,
+}
 
 # ── Vote path (D-19) ─────────────────────────────────────────────────────────
 RULE_TO_VOTE_CODE = {
@@ -65,20 +80,14 @@ INPUT_MISSING = "INPUT_MISSING"
 
 
 def url_codes(url_result: Mapping[str, Any]) -> list[str]:
-    """Override codes from the URL layer, plus the provisional clear codes."""
-    codes: list[str] = []
-    verdict = url_result.get("url_verdict")
-    if url_result.get("url_hard_override"):
-        if verdict == "BLACKLISTED":
-            codes.append(URL_BLACKLISTED)
-        elif verdict == "SUSPICIOUS":
-            codes.append(URL_DOMAIN_UNRECOGNIZED)
+    """
+    The URL code of the combination table's URL class (D2_1i-23), plus entity mismatch.
+    A flagging class always yields its override code: since gate_scope was retired
+    (D2_1i-24) every one of them flags, so there is no unflagged suspicious link.
+    """
+    codes = [URL_CLASS_CODES[comb.url_class(url_result)]]
     if url_result.get("entity_domain_mismatch"):
         codes.append(ENTITY_DOMAIN_MISMATCH)
-    if verdict == "CLEARED":
-        codes.append(ph.CODE_URL_DOMAIN_WHITELISTED)
-    elif verdict == "NO_URL":
-        codes.append(ph.CODE_NO_URL)
     return codes
 
 

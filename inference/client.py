@@ -12,7 +12,7 @@ batch endpoint: every message goes through the same per-message contract product
 ONE RESULT per answer (a line of results.jsonl):
     event_id      joins to the dataset row and to the service's record
     status        HTTP status (200, 503 extraction_unavailable, …), or null for a transport error
-    response      the 23-key body on 200, the error body otherwise
+    response      the 25-key body on 200 (D2_1i-07, D2_1i-23), the error body otherwise
     error         "Timeout: …" / "ConnectionError: …" when there was no HTTP answer
     client_ms     the whole HTTP call as the client saw it (serialise, transport, service, parse)
     sent_at / answered_at   UTC ISO timestamps

@@ -35,6 +35,7 @@ from pathlib import Path
 from typing import Any, Optional
 
 from . import _paths  # noqa: F401
+from . import combination
 from .config import RuntimeConfig
 
 import brand_matching
@@ -121,11 +122,13 @@ def _scalar_metadata(doc: Any) -> dict:
     return {k: v for k, v in doc.items() if not isinstance(v, (list, dict))}
 
 
-def probe_url_verdict(gate_scope: str) -> dict:
+def probe_url_verdict() -> dict:
     """
-    Notebook cell 6's capability probe. `non_whitelisted` is only safe on a
-    module with the v2.1 URL pattern; probing for symbols (rather than
-    parsing `__version__`) still catches a truncated or hand-edited file.
+    Notebook cell 6's capability probe. The combination table flags every
+    non-whitelisted link (D2_1i-23, D2_1i-24), which is only safe on a module
+    with the v2.1 URL pattern (its TLD allowlist keeps typos from being read
+    as links), so v2.1 is now always required. Probing for symbols (rather
+    than parsing `__version__`) still catches a truncated or hand-edited file.
     """
     has_sender_fns = all(hasattr(url_verdict, f) for f in
                          ("tokenize_sender_text", "match_brands_in_sender"))
@@ -134,11 +137,9 @@ def probe_url_verdict(gate_scope: str) -> dict:
     if not has_sender_fns:
         raise GuardFailure("url_verdict lacks tokenize_sender_text / match_brands_in_sender "
                            "— the SenderID layer requires url_verdict >= 2.0")
-    if gate_scope == "non_whitelisted" and not has_v21_fns:
-        raise GuardFailure("gate_scope='non_whitelisted' requires url_verdict >= 2.1 "
-                           "(BARE_DOMAIN_TLDS, VALID_GATE_SCOPES, _REASONS)")
-    if gate_scope not in url_verdict.VALID_GATE_SCOPES:
-        raise GuardFailure(f"gate_scope {gate_scope!r} not in url_verdict.VALID_GATE_SCOPES")
+    if not has_v21_fns:
+        raise GuardFailure("the combination table flags every non-whitelisted link, which "
+                           "requires url_verdict >= 2.1 (BARE_DOMAIN_TLDS, VALID_GATE_SCOPES, _REASONS)")
     return {
         "url_verdict_module": url_verdict.__name__,
         "url_verdict_version": getattr(url_verdict, "__version__", None),
@@ -215,9 +216,9 @@ def load_reference_data(config: RuntimeConfig) -> ReferenceData:
     # ── Load-time guards (§6 "run the two load-time guards") ────────────────
     guards: dict[str, Any] = {}
     t0 = time.perf_counter_ns()
-    guards["url_verdict_probe"] = probe_url_verdict(config.gate_scope)
-    if config.gate_scope == "non_whitelisted" and not whitelist:
-        raise GuardFailure("gate_scope='non_whitelisted' forces every non-whitelisted domain; "
+    guards["url_verdict_probe"] = probe_url_verdict()
+    if not whitelist:
+        raise GuardFailure("the combination table flags every non-whitelisted link (D2_1i-23); "
                            "it requires a loaded, non-empty whitelist")
     try:
         guards["confidence_unset_checked"] = senderid_verdict.assert_confidence_unset(sid_records)
@@ -227,7 +228,7 @@ def load_reference_data(config: RuntimeConfig) -> ReferenceData:
     timings["load_time_guards"] = {"total": time.perf_counter_ns() - t0}
 
     provenance["senderid_context"] = ctx.describe()
-    provenance["gate_scope"] = config.gate_scope
+    provenance["combination_rules_version"] = combination.RULE_TABLE_VERSION
 
     return ReferenceData(
         whitelist=whitelist,
